@@ -35,3 +35,10 @@ export async function deleteEvent(id: string, version: number, occurrence: strin
   const { error } = await client().rpc('lj_calendar_delete', { p_id: id, p_version: version, p_occurrence: occurrence })
   if (error) throw new Error(error.message.includes('changed') ? 'This event changed on another phone. Reopen it before deleting.' : 'Could not delete the event. Please try again.')
 }
+
+export type SyncMonth = { connected: boolean; pending: boolean; issue: boolean; events: CalendarEvent[] }
+export async function calendarRequest<T>(action: string, payload = {}): Promise<T> {
+  const {data,error}=await client().functions.invoke('calendar-google-callback',{body:{ action,...payload }})
+  if(error)throw new Error('Could not reach Google Calendar. Try again or reconnect.')
+  return data as T
+}

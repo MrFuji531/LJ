@@ -9,7 +9,7 @@
     "build:pages": "VITE_BASE=/LJ/ npm run build",
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
-    "test:calendar": "node --experimental-strip-types --test tests/calendar.test.ts tests/calendar-db.test.mjs"
+    "test:calendar": "node --experimental-strip-types --test tests/calendar.test.ts tests/calendar-db.test.mjs tests/google.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "^5.3.0",

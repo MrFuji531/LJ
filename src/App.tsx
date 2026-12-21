@@ -21,7 +21,7 @@ import { syncClock } from './lib/clock'
 import { flushOutbox } from './lib/collection'
 import { syncSharedKey } from './lib/tmdb'
 
-import { calendarAccess } from './lib/calendar/api'
+import { calendarAccess,calendarRequest } from './lib/calendar/api'
 const CalendarTab = lazy(() => import('./tabs/Calendar').then(m => ({ default: m.CalendarTab })))
 
 const LS_TAB = 'lj.tab'
@@ -37,6 +37,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [calendarState, setCalendarState] = useState({ available: false, released: false, who: '' })
   const [connectionsOpen, setConnectionsOpen] = useState(false)
+  const exchanging=useRef(false)
   const landed = useRef('')
   const whoKey = 'who' in session.state ? session.state.who : ''
   const calendarAvailable = calendarState.available && calendarState.who === whoKey && session.state.kind === 'ready'
@@ -48,8 +49,23 @@ export function App() {
     const check = async () => {
       const access = await calendarAccess()
       if (!active) return
+      const params=new URLSearchParams(location.search)
+      if(access.available && params.has('state') && (params.has('code')||params.has('error'))){
+        if(exchanging.current)return
+        exchanging.current=true
+        let status='failed'
+        try{
+          if(params.has('code')){
+            await calendarRequest('finish',{state:params.get('state'),code:params.get('code')})
+            status='choose'
+          }
+        }catch{ /* The connection sheet offers a fresh sign-in. */ }
+        history.replaceState(null,'',location.pathname+'?calendar='+status)
+        exchanging.current=false
+        if(!active)return
+      }
       setCalendarState({ ...access, who: whoKey })
-      if (access.released && landed.current !== whoKey) {
+      if ((access.released || (access.available && new URLSearchParams(location.search).has('calendar'))) && landed.current !== whoKey) {
         landed.current = whoKey
         setTab('calendar')
       }
