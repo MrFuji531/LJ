@@ -28,7 +28,7 @@ This is a development checkpoint, not a completed or deployed calendar integrati
 
 Supabase IAB session is MrFuji531 with Fuz and MrFuji531's Org only. Both project `dgbbloirhopjkpnckrdp` and supplied organisation `qrrgfuueralaxvxfrifv` redirect to Fuz. Asked user to sign into the owner account. Chrome access could not attach due to the desktop browser network-policy error.
 
-No repository secret names exist. Asked whether user already has a Google Cloud project. No Supabase CLI or Deno executable was installed at inspection time. No provider client credentials have been supplied or configured.
+No repository secret names exist. Inspected Google Cloud account after user said they were unsure. Its All projects list contains Everyone App, two Fuz It projects and My First Project; no LJ-named project. Prepared a new project form named LJ Calendar. Automatic approval review rejected the Create action because explicit approval is required for a new external resource with possible quota/billing implications. The project was NOT created. Await explicit approval before retrying. No Supabase CLI or Deno executable was installed at inspection time. No provider client credentials have been supplied or configured.
 
 ## Next implementation work
 
