@@ -3,6 +3,7 @@ import './TabBar.css'
 import { Icon, type IconName } from './Icon'
 
 export const TABS = [
+  { id: 'calendar', label: 'Our Calendar', short: 'Calendar', icon: 'calendar' },
   { id: 'positions', label: 'Positions', short: 'Positions', icon: 'positions' },
   { id: 'cuisines', label: 'Cuisines', short: 'Cuisines', icon: 'cuisines' },
   { id: 'movies', label: 'Movies', short: 'Movies', icon: 'movies' },
@@ -30,7 +31,7 @@ export type TabId = (typeof TABS)[number]['id']
  * The rail still tolerates overflow on very narrow phones, and supports
  * drag-to-pan so a mouse can reach the ends if it ever does overflow.
  */
-export function TabBar({ tab, onChange }: { tab: TabId; onChange: (t: TabId) => void }) {
+export function TabBar({ tab, onChange, calendarAvailable = false }: { tab: TabId; onChange: (t: TabId) => void; calendarAvailable?: boolean }) {
   const railRef = useRef<HTMLDivElement>(null)
   const activeRef = useRef<HTMLButtonElement>(null)
 
@@ -92,7 +93,7 @@ export function TabBar({ tab, onChange }: { tab: TabId; onChange: (t: TabId) => 
   return (
     <nav className="nav" aria-label="Sections">
       <div className="nav-rail scroll-x" ref={railRef}>
-        {TABS.map((t) => {
+        {TABS.filter(t => t.id !== 'calendar' || calendarAvailable).map((t) => {
           const active = t.id === tab
           return (
             <button

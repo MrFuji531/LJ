@@ -30,11 +30,13 @@ export function Settings({
   onClose,
   session,
   me,
+  onOpenCalendars,
 }: {
   open: boolean
   onClose: () => void
   session: ReturnType<typeof useSession>
   me: Profile
+  onOpenCalendars?: () => void
 }) {
   const toast = useToast()
   const confirm = useConfirm()
@@ -109,6 +111,8 @@ export function Settings({
           ))}
         </div>
       </div>
+
+      {onOpenCalendars && <div className="set-block"><button className="btn btn-quiet btn-block" onClick={() => { onClose(); onOpenCalendars() }}><Icon name="calendar" size={18} /> Calendars</button></div>}
 
       {/* ---- sync ---- */}
       <div className="set-block">

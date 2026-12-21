@@ -90,3 +90,5 @@
 }
 
 .nav-item[data-tab='live'] { --nav-accent: var(--gold); --nav-tint: var(--gold-dim); }
+
+.nav-item[data-tab='calendar'] { --nav-accent: #B28AFF; --nav-tint: #B28AFF26; }

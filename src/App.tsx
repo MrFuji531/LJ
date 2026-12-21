@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import './App.css'
 
 import { ToastHost, ConfirmHost } from './components/ui'
@@ -21,17 +21,44 @@ import { syncClock } from './lib/clock'
 import { flushOutbox } from './lib/collection'
 import { syncSharedKey } from './lib/tmdb'
 
+import { calendarAccess } from './lib/calendar/api'
+const CalendarTab = lazy(() => import('./tabs/Calendar').then(m => ({ default: m.CalendarTab })))
+
 const LS_TAB = 'lj.tab'
 
 function initialTab(): TabId {
   const saved = localStorage.getItem(LS_TAB) as TabId | null
-  return TABS.some((t) => t.id === saved) ? (saved as TabId) : 'positions'
+  return TABS.some((t) => t.id === saved && t.id !== 'calendar') ? (saved as TabId) : 'positions'
 }
 
 export function App() {
   const session = useSession()
   const [tab, setTab] = useState<TabId>(initialTab)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [calendarState, setCalendarState] = useState({ available: false, released: false, who: '' })
+  const [connectionsOpen, setConnectionsOpen] = useState(false)
+  const landed = useRef('')
+  const whoKey = 'who' in session.state ? session.state.who : ''
+  const calendarAvailable = calendarState.available && calendarState.who === whoKey && session.state.kind === 'ready'
+  const visibleTab = tab === 'calendar' && !calendarAvailable ? 'positions' : tab
+
+  useEffect(() => {
+    if (session.state.kind !== 'ready') return
+    let active = true
+    const check = async () => {
+      const access = await calendarAccess()
+      if (!active) return
+      setCalendarState({ ...access, who: whoKey })
+      if (access.released && landed.current !== whoKey) {
+        landed.current = whoKey
+        setTab('calendar')
+      }
+    }
+    void check()
+    const timer = window.setInterval(() => { if (!document.hidden) void check() }, 15000)
+    document.addEventListener('visibilitychange', check)
+    return () => { active = false; clearInterval(timer); document.removeEventListener('visibilitychange', check) }
+  }, [session.state.kind, whoKey])
 
   const changeTab = useCallback((next: TabId) => {
     setTab(next)
@@ -50,8 +77,8 @@ export function App() {
   // Sheets and the FAB portal into <body>, outside the .app scope — the body
   // needs the tab attribute too or they lose the room's accent colour.
   useEffect(() => {
-    document.body.dataset.tab = tab
-  }, [tab])
+    document.body.dataset.tab = visibleTab
+  }, [visibleTab])
 
   if (session.state.kind === 'booting') {
     return (
@@ -75,33 +102,35 @@ export function App() {
   return (
     <ToastHost>
       <ConfirmHost>
-        <div className="app" data-tab={tab}>
+        <div className="app" data-tab={visibleTab}>
           <Header
-            tab={tab}
+            tab={visibleTab}
             me={me}
             localOnly={session.state.kind === 'local'}
             onOpenSettings={() => setSettingsOpen(true)}
           />
 
-          <main className="main" key={tab}>
-            {tab === 'positions' && <PositionsTab me={me} />}
-            {tab === 'cuisines' && <CuisinesTab me={me} />}
-            {tab === 'movies' && <TitlesTab kind="movie" me={me} />}
-            {tab === 'shows' && <TitlesTab kind="tv" me={me} />}
-            {tab === 'live' && <PerformancesTab me={me} />}
-            {tab === 'mcu' && <McuTab me={me} />}
-            {tab === 'nachos' && <VenuesTab kind="nachos" me={me} />}
-            {tab === 'salads' && <VenuesTab kind="salad" me={me} />}
-            {tab === 'todo' && <TodoTab me={me} />}
+          <main className="main" key={`${visibleTab}-${whoKey}`}>
+            {visibleTab === 'calendar' && <Suspense fallback={<p>Loading calendar…</p>}><CalendarTab me={me} connectionsOpen={connectionsOpen} onCloseConnections={() => setConnectionsOpen(false)} /></Suspense>}
+            {visibleTab === 'positions' && <PositionsTab me={me} />}
+            {visibleTab === 'cuisines' && <CuisinesTab me={me} />}
+            {visibleTab === 'movies' && <TitlesTab kind="movie" me={me} />}
+            {visibleTab === 'shows' && <TitlesTab kind="tv" me={me} />}
+            {visibleTab === 'live' && <PerformancesTab me={me} />}
+            {visibleTab === 'mcu' && <McuTab me={me} />}
+            {visibleTab === 'nachos' && <VenuesTab kind="nachos" me={me} />}
+            {visibleTab === 'salads' && <VenuesTab kind="salad" me={me} />}
+            {visibleTab === 'todo' && <TodoTab me={me} />}
           </main>
 
-          <TabBar tab={tab} onChange={changeTab} />
+          <TabBar tab={visibleTab} onChange={changeTab} calendarAvailable={calendarAvailable} />
 
           <Settings
             open={settingsOpen}
             onClose={() => setSettingsOpen(false)}
             session={session}
             me={me}
+            onOpenCalendars={calendarAvailable ? () => { changeTab('calendar'); setConnectionsOpen(true) } : undefined}
           />
         </div>
       </ConfirmHost>

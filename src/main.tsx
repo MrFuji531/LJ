@@ -74,8 +74,9 @@ registerSW({
   },
 })
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+const root = createRoot(document.getElementById('root')!)
+if (import.meta.env.DEV && new URLSearchParams(location.search).has('calendar-preview')) {
+  void import('./dev/CalendarPreview').then(({ default: Preview }) => root.render(<StrictMode><Preview /></StrictMode>))
+} else {
+  root.render(<StrictMode><App /></StrictMode>)
+}

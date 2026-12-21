@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "build:pages": "VITE_BASE=/LJ/ npm run build",
     "preview": "vite preview",
-    "typecheck": "tsc -b --noEmit"
+    "typecheck": "tsc -b --noEmit",
+    "test:calendar": "node --experimental-strip-types --test tests/calendar.test.ts tests/calendar-db.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "^5.3.0",
@@ -17,10 +18,14 @@
     "@fontsource/bodoni-moda": "^5.3.0",
     "@supabase/supabase-js": "^2.112.2",
     "heic2any": "^0.0.4",
+    "luxon": "^3.7.2",
     "react": "^19.2.8",
-    "react-dom": "^19.2.8"
+    "react-dom": "^19.2.8",
+    "rrule": "^2.8.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@types/luxon": "^3.7.6",
     "@types/node": "^24.13.3",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",

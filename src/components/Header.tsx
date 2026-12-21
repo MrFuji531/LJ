@@ -102,7 +102,7 @@ export function Header({
           <div className="hd-right">
             <span className={`hd-dot ${dotClass}`} title={localOnly ? 'Local only' : status} />
             <button className="hd-me" onClick={onOpenSettings} aria-label="Settings" data-pressable>
-              <span className="hd-me-initial" style={{ color: me.accent }}>
+              <span className="hd-me-initial" style={{ color: tab === 'calendar' ? (me.slug === 'lee' ? '#FF974F' : '#B28AFF') : me.accent }}>
                 {me.name[0]}
               </span>
               <Icon name="settings" size={13} strokeWidth={1.8} />
@@ -110,7 +110,7 @@ export function Header({
           </div>
         </div>
 
-        <div className="hat" data-pressable data-press-scale="subtle" onClick={() => setHatOpen(true)}>
+        {tab !== 'calendar' && <div className="hat" data-pressable data-press-scale="subtle" onClick={() => setHatOpen(true)}>
           <div className="hat-label">
             <span className="eyebrow">Current hat activity</span>
             {when && <span className="hat-when">{when}</span>}
@@ -119,7 +119,7 @@ export function Header({
             {app.hat_activity || 'Tap to set it'}
             <Icon name="pencil" size={13} className="hat-pencil" />
           </div>
-        </div>
+        </div>}
       </div>
 
       <HatSheet open={hatOpen} onClose={() => setHatOpen(false)} app={app} setApp={setApp} me={me} />
