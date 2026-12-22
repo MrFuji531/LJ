@@ -44,7 +44,10 @@ export function App() {
   const visibleTab = tab === 'calendar' && !calendarAvailable ? 'positions' : tab
 
   useEffect(() => {
-    if (session.state.kind !== 'ready') return
+    if (session.state.kind !== 'ready') {
+      landed.current = ''
+      return
+    }
     let active = true
     const check = async () => {
       const access = await calendarAccess()
@@ -65,7 +68,8 @@ export function App() {
         if(!active)return
       }
       setCalendarState({ ...access, who: whoKey })
-      if ((access.released || (access.available && new URLSearchParams(location.search).has('calendar'))) && landed.current !== whoKey) {
+      // The server allows James now and Lee when the scheduled release begins.
+      if (access.available && landed.current !== whoKey) {
         landed.current = whoKey
         setTab('calendar')
       }
