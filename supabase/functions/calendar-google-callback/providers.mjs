@@ -172,7 +172,9 @@ export function apple(credentials) {
     )
     if (/<!DOCTYPE/i.test(text)) throw Error('invalid response')
     const data = xml.parse(text).multistatus
-    if (!data) throw Error('invalid response')
+    // An empty CalDAV collection returns a successful, empty multistatus.
+    if (data === '' && report) return []
+    if (!data || typeof data !== 'object') throw Error('invalid response')
     return many(data.response).map((r) => ({
       href: appleURL(r.href, target),
       ...Object.assign(
