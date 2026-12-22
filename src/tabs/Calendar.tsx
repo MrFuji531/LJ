@@ -64,7 +64,7 @@ export function CalendarTab({ me, connectionsOpen = false, onCloseConnections, s
           returned.current=true
           const status=new URLSearchParams(location.search).get('calendar')
           if(data.pending||status==='failed')setConnection(true)
-          if(status==='failed')toast('Google Calendar wasn’t connected. Try again.', 'bad')
+          if(status==='failed')toast('Your calendar wasn’t connected. Try again.', 'bad')
           if(status)history.replaceState(null,'',location.pathname)
         }
       }catch{if(active)setSync(old=>({...old,connected:old?.connected??false,pending:false,issue:true,events:[]}))}
@@ -118,7 +118,7 @@ export function CalendarTab({ me, connectionsOpen = false, onCloseConnections, s
       </button>)}
     </section>
     <Fab label="Add event" onClick={() => setEditor({ scope: 'series' })} />
-    <CalendarConnections preview={store!==remote} connected={!!sync?.connected} pending={!!sync?.pending} reload={()=>{setSync(null);bump(x=>x+1)}} open={connection || connectionsOpen} onClose={() => { setConnection(false); onCloseConnections?.() }} />
+    <CalendarConnections provider={sync?.provider} outlook={!!sync?.outlook} preview={store!==remote} connected={!!sync?.connected} pending={!!sync?.pending} reload={()=>{setSync(null);bump(x=>x+1)}} open={connection || connectionsOpen} onClose={() => { setConnection(false); onCloseConnections?.() }} />
     <Sheet open={!!detail} onClose={() => { if (!busy) setDetail(null) }} title={detail?.title}>
       {detail && <div className="cal-detail">
         <p style={{ color: COLOURS[detail.event.created_by] }}>Added by {nameOf(detail.event.created_by)}</p>
@@ -126,8 +126,8 @@ export function CalendarTab({ me, connectionsOpen = false, onCloseConnections, s
         <p>{detail.all_day ? `All day${wall(detail.end_local).diff(wall(detail.start_local), 'days').days > 1 ? ` · Until ${wall(detail.end_local).minus({ days: 1 }).toFormat('d MMM yyyy')}` : ''}` : `${local(detail.start_local).toFormat('h:mm a')} – ${local(detail.end_local).toFormat('d MMM, h:mm a')} · Melbourne`}</p>
         {detail.location && <p>{detail.location}</p>}
         <p>{repeatLabel(detail.event.repeat)}</p>
-        <p className="cal-sync-note">{detail.event.id.startsWith('google/')?'Edit this event in Google Calendar.':'Saved in Our Calendar.'}</p>
-        {detail.event.id.startsWith('google/')?null:detail.event.repeat.frequency !== 'none' ? <><button className="btn btn-accent btn-block" disabled={busy} onClick={() => beginEdit('one')}>Edit this occurrence</button><button className="btn btn-quiet btn-block" disabled={busy} onClick={() => beginEdit('series')}>Edit whole series</button><button className="btn btn-danger btn-block" disabled={busy} onClick={() => void remove('one')}>Delete this occurrence</button><button className="btn btn-danger btn-block" disabled={busy} onClick={() => void remove('series')}>Delete whole series</button></> : <><button className="btn btn-accent btn-block" disabled={busy} onClick={() => beginEdit('series')}>Edit event</button><button className="btn btn-danger btn-block" disabled={busy} onClick={() => void remove('series')}>Delete event</button></>}
+        <p className="cal-sync-note">{detail.event.id.includes('/')?'Edit this event in its original calendar.':'Saved in Our Calendar.'}</p>
+        {detail.event.id.includes('/')?null:detail.event.repeat.frequency !== 'none' ? <><button className="btn btn-accent btn-block" disabled={busy} onClick={() => beginEdit('one')}>Edit this occurrence</button><button className="btn btn-quiet btn-block" disabled={busy} onClick={() => beginEdit('series')}>Edit whole series</button><button className="btn btn-danger btn-block" disabled={busy} onClick={() => void remove('one')}>Delete this occurrence</button><button className="btn btn-danger btn-block" disabled={busy} onClick={() => void remove('series')}>Delete whole series</button></> : <><button className="btn btn-accent btn-block" disabled={busy} onClick={() => beginEdit('series')}>Edit event</button><button className="btn btn-danger btn-block" disabled={busy} onClick={() => void remove('series')}>Delete event</button></>}
       </div>}
     </Sheet>
     {editor && <EventEditor me={me} day={selected} editor={editor} onClose={() => setEditor(null)} onSave={async (fields, repeat, id) => {

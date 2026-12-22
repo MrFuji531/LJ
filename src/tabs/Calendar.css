@@ -28,3 +28,6 @@
 .cal-sync-note { color: var(--text-2); font-size: 12px; line-height: 1.6; margin: 12px 0 22px; }.cal-error { color: #FF978B; font-size: 13px; line-height: 1.5; }.cal-error button { color: inherit; background: none; text-decoration: underline; }
 .cal-detail p { margin: 0 0 18px; }.cal-detail .btn { margin-top: 10px; }.cal-provider { display: flex; align-items: center; gap: 12px; padding: 18px 0; border-top: 1px solid var(--line); }.cal-provider strong { flex: 1; font-weight: 500; }.cal-provider span { font-size: 11px; color: var(--text-2); }
 @media(max-width:360px) { .cal-grid { gap: 1px; }.cal-day { min-height: 44px; }.cal-date-row { gap: 6px; }.cal-event-time { min-width: 52px; }.cal-month-head h1 { font-size: 29px; } }
+.cal-apple label { display: grid; gap: 6px; margin-bottom: 14px; }
+.cal-apple input { width: 100%; padding: 12px; background: transparent; color: inherit; border: 1px solid var(--line); border-radius: 12px; font-size: 16px; }
+.cal-apple a { color: inherit; text-decoration: underline; }
