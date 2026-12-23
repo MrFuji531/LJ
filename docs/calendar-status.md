@@ -10,3 +10,5 @@ Run npm run test:calendar and npm run build:pages. Test the feed with deno test 
 
 Build Android with bash widgets/android/build.sh using SDK 35 and a JDK. Copy the signed installer to public/LJ-Today.apk. Keep the signing key private and stable for upgrades.
 Open widgets/ios/LJToday.xcodeproj in Xcode. Set the signing team on both targets and register the shared App Group in Shared.entitlements before distribution. The simulator build requires no paid account. The installable iPhone build needs provisioning.
+
+The week action returns Monday through Sunday, up to three entries per day and the full daily counts. On Sunday the service preloads next week until 20:30 Melbourne time. WidgetKit queues a timeline entry and Android schedules an inexact alarm. Background power limits may delay the visible change. Existing daily clients can still use the today action.

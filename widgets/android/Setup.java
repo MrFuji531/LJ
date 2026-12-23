@@ -10,7 +10,7 @@ public class Setup extends Activity {
         page.setOrientation(LinearLayout.VERTICAL);page.setPadding(56,160,56,56);page.setBackgroundColor(0xff140e11);
         TextView title=new TextView(this);title.setText("LJ Today");title.setTextSize(30);title.setTextColor(0xffb28aff);
         TextView note=new TextView(this);note.setTextSize(17);
-        note.setText(Today.key(this).isEmpty()?"In LJ, open Settings → LJ Today widget. Create and copy your private key.":"Paired. Hold your home screen and choose Widgets → LJ Today.");
+        note.setText(Today.key(this).isEmpty()?"In LJ, open Settings → LJ Today widget. Create and copy your private key.":"Paired. Hold your home screen and choose Widgets → LJ Today (4 × 4).");
         EditText input=new EditText(this);input.setHint("Private widget key");input.setInputType(129);
         Button save=new Button(this);save.setText("Pair or refresh");
         save.setOnClickListener(view->{

@@ -18,10 +18,11 @@ import WidgetKit
                     Task {
                         defer { busy = false }
                         do {
-                            _ = try await fetchDay(value)
+                            _ = try await fetchWeek(value)
+                            prefs.removeObject(forKey:"forecast")
                             prefs.set(value,forKey:"key")
                             WidgetCenter.shared.reloadAllTimelines()
-                            note = "Paired. Hold your Home Screen, tap Edit, then Add Widget and choose LJ Today."
+                            note = "Paired. Hold your Home Screen, tap Edit, then Add Widget and choose the large LJ Today widget."
                             key = ""
                         } catch Problem.denied { note = "Check your private widget key." }
                         catch { note = "Couldn’t reach LJ. Try again." }
@@ -29,7 +30,12 @@ import WidgetKit
                 }.buttonStyle(.borderedProminent).disabled(busy || key.isEmpty)
                 Link("Open LJ",destination:URL(string:"https://mrfuji531.github.io/LJ/")!)
             }.onOpenURL { url in
-                if url.scheme == "ljtoday" && url.host == "calendar" { openURL(URL(string:"https://mrfuji531.github.io/LJ/")!) }
+                guard url.scheme == "ljtoday", url.host == "calendar" else { return }
+                var target = URLComponents(string:"https://mrfuji531.github.io/LJ/")!
+                if let day = URLComponents(url:url,resolvingAgainstBaseURL:false)?.queryItems?.first(where:{$0.name=="ljDay"}) {
+                    target.queryItems = [day]
+                }
+                if let link = target.url { openURL(link) }
             }.padding(28).tint(.purple).preferredColorScheme(.dark)
         }
     }

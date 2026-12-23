@@ -1,3 +1,4 @@
+import { weekly } from './week.ts'
 import { createClient } from 'npm:@supabase/supabase-js@2.112.2'
 import { local, occurrences, today, wall } from '../../../src/lib/calendar/model.ts'
 
@@ -25,7 +26,7 @@ Deno.serve(async req=>{
     const {action,key}=await req.json()
     const keys=()=>db.from('lj_today_keys')
     let person:string | undefined
-    if(action==='today'){
+    if(action==='today'||action==='week'){
       if(typeof key!=='string'||key.length!==36) return send({},403)
       const {data,error}=await keys().select('person').eq('digest',await digest(key)).maybeSingle()
       if(error) throw error
@@ -50,9 +51,10 @@ Deno.serve(async req=>{
       if(error) throw error
       return send({ok:true})
     }
-    if(action!=='today') return send({},400)
+    if(action!=='today'&&action!=='week') return send({},400)
     const day=today(), start=wall(day)
     const [events,exceptions]=await Promise.all([rows('lj_calendar_events','id'),rows('lj_calendar_exceptions','event_id')])
+    if(action==='week') return send(weekly(events,exceptions))
     const plans=occurrences(events,exceptions,day,start.plus({days:1}).toISODate()!)
     return send({day,date:local(day).setLocale('en-AU').toFormat('ccc, d LLL'),count:plans.length,
       items:plans.slice(0,3).map(e=>({title:e.title,owner:e.event.created_by==='lee'?'Lee':'James',

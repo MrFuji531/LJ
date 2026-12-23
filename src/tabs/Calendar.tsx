@@ -16,8 +16,23 @@ const remote: CalendarStore = { read: readCalendar, save: saveEvent, remove: del
 export function CalendarTab({ me, store = remote }: {
   me: Profile; store?: CalendarStore
 }) {
-  const [month, setMonth] = useState(() => local(today() < FIRST_MONTH + '-01' ? FIRST_MONTH + '-01' : today()).startOf('month'))
-  const [selected, setSelected] = useState(() => today() < FIRST_MONTH + '-01' ? FIRST_MONTH + '-01' : today())
+  const [initialDay] = useState(() => {
+    const url = new URL(location.href)
+    const target = url.searchParams.get('ljDay')
+    if (target) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(target) && local(target).isValid && target >= FIRST_MONTH + '-01') return target
+    }
+    return today() < FIRST_MONTH + '-01' ? FIRST_MONTH + '-01' : today()
+  })
+  useEffect(() => {
+    const url = new URL(location.href)
+    if (url.searchParams.has('ljDay')) {
+      url.searchParams.delete('ljDay')
+      history.replaceState(history.state, '', url)
+    }
+  }, [])
+  const [month, setMonth] = useState(() => local(initialDay).startOf('month'))
+  const [selected, setSelected] = useState(initialDay)
   const [events, setEvents] = useState<CalendarEvent[]>([])
   const [exceptions, setExceptions] = useState<Exception[]>([])
   const [error, setError] = useState('')
