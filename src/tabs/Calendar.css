@@ -1,7 +1,5 @@
 [data-tab='calendar'] { --accent: #B28AFF; --accent-lit: #CDB4FF; --accent-dim: #B28AFF26; }
 .our-calendar { width: 100%; max-width: 640px; margin: 0 auto; padding-bottom: 80px; }
-.cal-connect { width: 100%; padding: 15px; display: flex; align-items: center; gap: 12px; border: 1px solid var(--line-loud); border-radius: var(--r-md); background: var(--ink-card); color: var(--text); text-align: left; }
-.cal-connect span { flex: 1; } .cal-connect svg:first-child { color: var(--calendar-person); }
 .cal-month-head { display: flex; align-items: center; justify-content: space-between; margin: 28px 0 16px; }
 .cal-month-head > div:first-child { display: flex; align-items: baseline; gap: 12px; }
 .cal-month-head h1 { font-size: 32px; margin: 0; font-weight: 500; }
@@ -26,8 +24,5 @@
 .cal-date-row { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,1fr); gap: 12px; }.cal-date-row:has(> :only-child) { grid-template-columns: 1fr; }.cal-date-row input { min-width: 0; width: 100%; }
 .cal-all-day { display: flex; justify-content: space-between; align-items: center; padding: 10px 0 22px; }.cal-all-day input { width: 20px; height: 20px; accent-color: var(--accent); }
 .cal-sync-note { color: var(--text-2); font-size: 12px; line-height: 1.6; margin: 12px 0 22px; }.cal-error { color: #FF978B; font-size: 13px; line-height: 1.5; }.cal-error button { color: inherit; background: none; text-decoration: underline; }
-.cal-detail p { margin: 0 0 18px; }.cal-detail .btn { margin-top: 10px; }.cal-provider { display: flex; align-items: center; gap: 12px; padding: 18px 0; border-top: 1px solid var(--line); }.cal-provider strong { flex: 1; font-weight: 500; }.cal-provider span { font-size: 11px; color: var(--text-2); }
+.cal-detail p { margin: 0 0 18px; }.cal-detail .btn { margin-top: 10px; }
 @media(max-width:360px) { .cal-grid { gap: 1px; }.cal-day { min-height: 44px; }.cal-date-row { gap: 6px; }.cal-event-time { min-width: 52px; }.cal-month-head h1 { font-size: 29px; } }
-.cal-apple label { display: grid; gap: 6px; margin-bottom: 14px; }
-.cal-apple input { width: 100%; padding: 12px; background: transparent; color: inherit; border: 1px solid var(--line); border-radius: 12px; font-size: 16px; }
-.cal-apple a { color: inherit; text-decoration: underline; }

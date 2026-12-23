@@ -1,6 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.112.2'
 import { DateTime } from 'npm:luxon@3.7.2'
-import { desired, imported, zone } from './events.mjs'
+import { desired, zone } from './events.mjs'
 const env = (s: string) => Deno.env.get(s)!
 const base = env('SUPABASE_URL'), callback = 'https://mrfuji531.github.io/LJ/'
 import { apple, graphCopies, outlook, seal, unseal } from './providers.mjs'
@@ -97,24 +97,12 @@ async function connect(a: any, pending = false) {
   const bearer = data.access_token
   return {
     async calendars() {
-      return (await list(bearer, 'users/me/calendarList?minAccessRole=reader'))
+      return (await list(bearer, 'users/me/calendarList?minAccessRole=writer'))
         .map((c) => ({
           id: c.id,
           name: c.summaryOverride || c.summary,
           write: ['writer', 'owner'].includes(c.accessRole),
         }))
-    },
-    async events(id: string, from: DateTime) {
-      const query = new URLSearchParams({
-        singleEvents: 'true',
-        timeMin: from.toISO()!,
-        timeMax: from.plus({ months: 1 }).toISO()!,
-        maxResults: '2500',
-        timeZone: zone,
-        fields:
-          'nextPageToken,items(id,iCalUID,summary,location,start,end,status,extendedProperties)',
-      })
-      return list(bearer, path(id) + '?' + query)
     },
     async write(id: string, item: any, body: any) {
       const endpoint = path(id),
@@ -354,56 +342,15 @@ Deno.serve(async (req) => {
       )
       return send({ ok: true })
     }
-    if (action === 'month') {
-      if (!/^20\d\d-(0[1-9]|1[012])$/.test(input.month)) return send({}, 400)
-      const from = DateTime.fromISO(input.month + '-01', { zone })
-      const out = new Map()
-      let issue = !!row?.issue
-      for (
-        const a of await read(
-          accounts().select('*').not('token', 'is', null).order('person'),
-        )
-      ) {
-        if (!live && a.person !== person || !a.sources.length) continue
-        try {
-          const provider = await connect(a)
-          const mirrored = a.provider === 'outlook'
-            ? new Set(
-              (await all('lj_cal_copies', 'entry', a.person)).map((x) =>
-                x.external_id
-              ),
-            )
-            : new Set()
-          for (const id of a.sources) {
-            for (const ev of await provider.events(id, from)) {
-              if (ev.id && mirrored.has(ev.id)) continue
-              const entry = imported(
-                ev,
-                a.person,
-                (s: string) =>
-                  DateTime.fromISO(s, { zone }).toFormat(
-                    "yyyy-MM-dd'T'HH:mm:ss",
-                  ),
-              )
-              if (entry && !out.has(entry.id)) {
-                out.set(entry.id, {
-                  ...entry,
-                  id: entry.id.replace(/^google\//, 'external/'),
-                })
-              }
-            }
-          }
-        } catch {
-          issue = true
-        }
-      }
+    // Older clients still ask for a month. Never fetch provider events.
+    if (action === 'status' || action === 'month') {
       return send({
         outlook: !!(ms.client_id && ms.client_secret),
         provider: row?.pending ? row.next_provider : row?.provider,
         connected: !!row?.token,
         pending: !!row?.pending,
-        issue,
-        events: [...out.values()],
+        issue: !!row?.issue,
+        events: [],
       })
     }
     if (!row || !(row.pending || row.token)) return send({}, 400)
@@ -412,19 +359,14 @@ Deno.serve(async (req) => {
       await provider.calendars()
     if (action === 'options') {
       return send({
-        calendars,
-        sources: row.sources,
+        calendars: calendars.filter((c) => c.write),
+        sources: [],
         destination: row.destination,
       })
     }
     if (action === 'save') {
-      const { sources, destination } = input
-      if (
-        !calendars.some((c) => c.write && c.id === destination) ||
-        !Array.isArray(sources) || !sources.every((id) =>
-          calendars.some((c) => c.id === id)
-        )
-      ) return send({}, 400)
+      const { destination } = input
+      if (!calendars.some((c) => c.write && c.id === destination)) return send({}, 400)
       if (row.token && row.destination !== destination) return send({}, 409)
       await read(
         accounts().update({
@@ -432,7 +374,7 @@ Deno.serve(async (req) => {
           next_provider: null,
           token: row.pending || row.token,
           pending: null,
-          sources: [...new Set(sources)],
+          sources: [],
           destination,
           issue: false,
           state: null,

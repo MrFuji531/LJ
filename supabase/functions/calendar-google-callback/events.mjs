@@ -22,9 +22,3 @@ export function desired(events,edits,untilUTC){
   }
   return out
 }
-export function imported(e,person,convert){
-  if(e.status==='cancelled'||e.extendedProperties?.private?.ljCalendar==='1'||!e.start||!e.end)return null
-  const time=t=>t.date?t.date+'T00:00:00':convert(t.dateTime)
-  const start_local=time(e.start)
-  return {id:'google/'+(e.iCalUID||e.id)+'/'+start_local,title:e.summary||'Busy',location:e.location||'',start_local,end_local:time(e.end),all_day:!!e.start.date,created_by:person,version:1,repeat:{frequency:'none',count:null,until:null}}
-}

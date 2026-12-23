@@ -63,6 +63,7 @@ Deno.test('Google and iCloud sync independently, retry safely and respect Christ
       lj_cal_copies: copies,
       lj_cal_tokens: tokens,
     }
+    let eventReads = 0
     let failApple = true
     globalThis.fetch = async (input, opts = {}) => {
       const url = new URL(input.url || input)
@@ -101,6 +102,7 @@ Deno.test('Google and iCloud sync independently, retry safely and respect Christ
       }
       if (url.hostname === 'www.googleapis.com') {
         if (method === 'GET') {
+          eventReads++
           return Response.json({
             items: [{
               iCalUID: 'party',
@@ -117,6 +119,7 @@ Deno.test('Google and iCloud sync independently, retry safely and respect Christ
       }
       if (url.hostname === 'caldav.icloud.com') {
         if (method === 'REPORT') {
+          eventReads++
           return new Response(
             '<d:multistatus xmlns:d="DAV:"></d:multistatus>',
             { status: 207 },
@@ -143,6 +146,7 @@ Deno.test('Google and iCloud sync independently, retry safely and respect Christ
           body: JSON.stringify({ action, month: '2026-12' }),
         }),
       )
+    assert.equal((await run('status')).status, 403)
     assert.equal((await run('month')).status, 403)
     assert.equal((await run()).status, 200)
     assert.deepEqual(writes, ['google POST'])
@@ -154,7 +158,9 @@ Deno.test('Google and iCloud sync independently, retry safely and respect Christ
     await run()
     assert.deepEqual(writes, ['google POST', 'apple PUT', 'apple PUT'])
     const data = await (await run('month')).json()
-    assert.equal(data.events[0].title, 'Party')
+    assert.deepEqual(data.events, [])
+    assert.equal((await (await run('status')).json()).connected, true)
+    assert.equal(eventReads, 0)
     assert.equal(data.issue, false)
     events[0].version++
     await run()

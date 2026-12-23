@@ -1,10 +1,12 @@
-import { sb, getConfig } from '../supabase'
+import { sb } from '../supabase'
 import type { CalendarEvent, EventFields, Exception, Repeat } from './model'
 
 function client() { const c = sb(); if (!c) throw new Error('Sign in to use Our Calendar.'); return c }
-export async function calendarAccess(): Promise<{ available: boolean; released: boolean }> {
+export async function calendarAccess(timeout = 5000): Promise<{ available: boolean; released: boolean }> {
   try {
-    const { data, error } = await client().rpc('lj_calendar_access')
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), timeout)
+    const { data, error } = await Promise.resolve(client().rpc('lj_calendar_access').abortSignal(controller.signal)).finally(() => clearTimeout(timer))
     if (!error && data) return data
   } catch { /* Unavailable access checks must keep the calendar hidden. */ }
   return { available: false, released: false }
@@ -34,12 +36,4 @@ export async function saveEvent(event: EventFields & { repeat: Repeat }, id: str
 export async function deleteEvent(id: string, version: number, occurrence: string | null) {
   const { error } = await client().rpc('lj_calendar_delete', { p_id: id, p_version: version, p_occurrence: occurrence })
   if (error) throw new Error(error.message.includes('changed') ? 'This event changed on another phone. Reopen it before deleting.' : 'Could not delete the event. Please try again.')
-}
-
-export type SyncMonth = { provider?:string; outlook?:boolean; connected: boolean; pending: boolean; issue: boolean; events: CalendarEvent[] }
-export async function calendarRequest<T>(action: string, payload = {}): Promise<T> {
-  if(getConfig().url!=='https://dgbbloirhopjkpnckrdp.supabase.co') throw new Error('Use the LJ server to connect calendars.')
-  const {data,error}=await client().functions.invoke('calendar-google-callback',{body:{ action,...payload }})
-  if(error)throw new Error('Could not reach your calendar. Try again or reconnect.')
-  return data as T
 }

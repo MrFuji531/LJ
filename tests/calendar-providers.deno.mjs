@@ -5,13 +5,11 @@ import {
   graphCopies,
   ics,
   outlook,
-  parseICS,
   seal,
   unseal,
 } from '../supabase/functions/calendar-google-callback/providers.mjs'
 import {
   desired,
-  imported,
   payload,
 } from '../supabase/functions/calendar-google-callback/events.mjs'
 import { DateTime } from 'npm:luxon@3.7.2'
@@ -51,30 +49,13 @@ Deno.test('Outlook repeats honour moved and cancelled occurrences across years',
   )
   assert.equal(copies.get('x/2027-01-08T20:00:00').body.recurrence, undefined)
 })
-Deno.test('Outlook calendars, pagination, import and create/edit/delete', async () => {
+Deno.test('Outlook calendars, create/edit/delete', async () => {
   const methods = []
   await mock(async (url, o) => {
     methods.push(o.method)
     if (url.includes('calendars?')) {
       return Response.json({
         value: [{ id: 'c', name: 'Home', canEdit: true }],
-      })
-    }
-    if (url.includes('calendarView')) {
-      return Response.json({
-        value: [{ transactionId: 'lj-copy' }],
-        '@odata.nextLink': 'https://graph.microsoft.com/v1.0/me/next',
-      })
-    }
-    if (url.endsWith('next')) {
-      return Response.json({
-        value: [{
-          id: 'm',
-          subject: 'Away',
-          isAllDay: true,
-          start: { dateTime: '2026-12-25T00:00:00' },
-          end: { dateTime: '2026-12-26T00:00:00' },
-        }],
       })
     }
     if (o.method === 'DELETE') return new Response(null, { status: 204 })
@@ -85,18 +66,15 @@ Deno.test('Outlook calendars, pagination, import and create/edit/delete', async 
   }, async () => {
     const graph = outlook('test')
     assert.equal((await graph.calendars())[0].write, true)
-    const rows = await graph.events('c', from)
-    assert.equal(rows.length, 1)
-    assert.equal(rows[0].start.date, '2026-12-25')
     const item = { remote: 'test' }
     item.external_id = await graph.write('c', item, body)
     assert.equal(item.external_id, 'saved')
     await graph.write('c', item, body)
     await graph.write('c', item, null)
-    assert.deepEqual(methods, ['GET', 'GET', 'GET', 'POST', 'PATCH', 'DELETE'])
+    assert.deepEqual(methods, ['GET', 'POST', 'PATCH', 'DELETE'])
   })
 })
-Deno.test('iCloud calendar discovery, expanded report, create/edit/delete', async () => {
+Deno.test('iCloud calendar discovery, create/edit/delete', async () => {
   const methods = []
   await mock(async (url, o) => {
     methods.push(o.method)
@@ -117,14 +95,6 @@ Deno.test('iCloud calendar discovery, expanded report, create/edit/delete', asyn
         ][methods.length],
       )
     }
-    if (o.method === 'REPORT') {
-      assert.match(o.body, /c:expand/)
-      return wrap(
-        '<c:calendar-data>' +
-          ics(body, 'test', 1).replace('@lj-calendar', '@other') +
-          '</c:calendar-data>',
-      )
-    }
     if (o.method === 'PUT') assert.match(o.body, /RRULE:FREQ=WEEKLY;COUNT=3/)
     return new Response(null, { status: 204 })
   }, async () => {
@@ -134,26 +104,19 @@ Deno.test('iCloud calendar discovery, expanded report, create/edit/delete', asyn
     const [c] = await client.calendars()
     assert.equal(c.write, true)
     assert.equal(c.id, 'https://p01-caldav.icloud.com/cal/')
-    const [e] = await client.events(c.id, from)
-    assert.equal(e.summary, event.title)
-    assert.equal(e.start.dateTime, '2026-12-25T20:00:00.000+11:00')
     for (const data of [body, body, null]) {
       await client.write(c.id, { remote: 'test' }, data, 2)
     }
     assert.deepEqual(methods.slice(-3), ['PUT', 'PUT', 'DELETE'])
   })
 })
-Deno.test('iCloud filters copies, preserves all-day dates and rejects unrelated hosts', () => {
-  assert.deepEqual(parseICS(ics(body, 'test', 1)), [])
+Deno.test('iCloud preserves all-day dates and rejects unrelated hosts', () => {
   const day = payload({ ...event, all_day: true })
-  assert.equal(
-    parseICS(ics(day, 'a', 1).replace('@lj-calendar', '@other'))[0].start.date,
-    '2026-12-25',
-  )
+  assert.match(ics(day, 'a', 1), /DTSTART;VALUE=DATE:20261225/)
   assert.throws(() => appleURL('https://caldav.icloud.com.example.org/'))
   assert.throws(() => appleURL('http://caldav.icloud.com/'))
 })
-Deno.test('Google and Apple share recurrence exclusions and suppress app copies', () => {
+Deno.test('Google and Apple share recurrence exclusions', () => {
   const map = desired([event], [{
     event_id: 'x',
     original_start: event.start_local,
@@ -163,7 +126,6 @@ Deno.test('Google and Apple share recurrence exclusions and suppress app copies'
     ics(map.get('x').body, 'a', 1),
     /EXDATE;TZID=Australia\/Melbourne:20261225T200000/,
   )
-  assert.equal(imported(body, 'james'), null)
 })
 Deno.test('encrypted credentials only decrypt for their owner', async () => {
   Deno.env.set('LJ_CALENDAR_KEY', btoa('a'.repeat(32)))

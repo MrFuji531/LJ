@@ -21,7 +21,7 @@ import { syncClock } from './lib/clock'
 import { flushOutbox } from './lib/collection'
 import { syncSharedKey } from './lib/tmdb'
 
-import { calendarAccess,calendarRequest } from './lib/calendar/api'
+import { calendarAccess } from './lib/calendar/api'
 const CalendarTab = lazy(() => import('./tabs/Calendar').then(m => ({ default: m.CalendarTab })))
 
 const LS_TAB = 'lj.tab'
@@ -36,8 +36,6 @@ export function App() {
   const [tab, setTab] = useState<TabId>(initialTab)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [calendarState, setCalendarState] = useState({ available: false, released: false, who: '' })
-  const [connectionsOpen, setConnectionsOpen] = useState(false)
-  const exchanging=useRef(false)
   const landed = useRef('')
   const whoKey = 'who' in session.state ? session.state.who : ''
   const calendarAvailable = calendarState.available && calendarState.who === whoKey && session.state.kind === 'ready'
@@ -46,27 +44,13 @@ export function App() {
   useEffect(() => {
     if (session.state.kind !== 'ready') {
       landed.current = ''
+      setCalendarState({ available: false, released: false, who: '' })
       return
     }
     let active = true
     const check = async () => {
-      const access = await calendarAccess()
+      const access = await calendarAccess(5000)
       if (!active) return
-      const params=new URLSearchParams(location.search)
-      if(access.available && params.has('state') && (params.has('code')||params.has('error'))){
-        if(exchanging.current)return
-        exchanging.current=true
-        let status='failed'
-        try{
-          if(params.has('code')){
-            await calendarRequest('finish',{state:params.get('state'),code:params.get('code')})
-            status='choose'
-          }
-        }catch{ /* The connection sheet offers a fresh sign-in. */ }
-        history.replaceState(null,'',location.pathname+'?calendar='+status)
-        exchanging.current=false
-        if(!active)return
-      }
       setCalendarState({ ...access, who: whoKey })
       // The server allows James now and Lee when the scheduled release begins.
       if (access.available && landed.current !== whoKey) {
@@ -100,7 +84,7 @@ export function App() {
     document.body.dataset.tab = visibleTab
   }, [visibleTab])
 
-  if (session.state.kind === 'booting') {
+  if (session.state.kind === 'booting' || (session.state.kind === 'ready' && calendarState.who !== whoKey)) {
     return (
       <div className="splash">
         <Logo size={62} animate />
@@ -131,7 +115,7 @@ export function App() {
           />
 
           <main className="main" key={`${visibleTab}-${whoKey}`}>
-            {visibleTab === 'calendar' && <Suspense fallback={<p>Loading calendar…</p>}><CalendarTab me={me} connectionsOpen={connectionsOpen} onCloseConnections={() => setConnectionsOpen(false)} /></Suspense>}
+            {visibleTab === 'calendar' && <Suspense fallback={<p>Loading calendar…</p>}><CalendarTab me={me} /></Suspense>}
             {visibleTab === 'positions' && <PositionsTab me={me} />}
             {visibleTab === 'cuisines' && <CuisinesTab me={me} />}
             {visibleTab === 'movies' && <TitlesTab kind="movie" me={me} />}
@@ -149,8 +133,8 @@ export function App() {
             open={settingsOpen}
             onClose={() => setSettingsOpen(false)}
             session={session}
+            calendarAvailable={calendarAvailable}
             me={me}
-            onOpenCalendars={calendarAvailable ? () => { changeTab('calendar'); setConnectionsOpen(true) } : undefined}
           />
         </div>
       </ConfirmHost>

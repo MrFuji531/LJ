@@ -1,5 +1,3 @@
-import {CalendarConnections} from './CalendarConnections'
-import {calendarRequest,type SyncMonth} from '../lib/calendar/api'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Fab, Field, Sheet, useConfirm, useToast } from '../components/ui'
 import { Icon } from '../components/Icon'
@@ -15,8 +13,8 @@ export type CalendarStore = {
 }
 const remote: CalendarStore = { read: readCalendar, save: saveEvent, remove: deleteEvent }
 
-export function CalendarTab({ me, connectionsOpen = false, onCloseConnections, store = remote }: {
-  me: Profile; connectionsOpen?: boolean; onCloseConnections?: () => void; store?: CalendarStore
+export function CalendarTab({ me, store = remote }: {
+  me: Profile; store?: CalendarStore
 }) {
   const [month, setMonth] = useState(() => local(today() < FIRST_MONTH + '-01' ? FIRST_MONTH + '-01' : today()).startOf('month'))
   const [selected, setSelected] = useState(() => today() < FIRST_MONTH + '-01' ? FIRST_MONTH + '-01' : today())
@@ -24,7 +22,6 @@ export function CalendarTab({ me, connectionsOpen = false, onCloseConnections, s
   const [exceptions, setExceptions] = useState<Exception[]>([])
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
-  const [connection, setConnection] = useState(false)
   const [detail, setDetail] = useState<Occurrence | null>(null)
   const [editor, setEditor] = useState<{ occurrence?: Occurrence; scope: 'one' | 'series' } | null>(null)
   const [busy, setBusy] = useState(false)
@@ -47,35 +44,7 @@ export function CalendarTab({ me, connectionsOpen = false, onCloseConnections, s
     window.addEventListener('online', update); document.addEventListener('visibilitychange', update)
     return () => { alive.current = false; window.clearInterval(interval); window.removeEventListener('online', update); document.removeEventListener('visibilitychange', update) }
   }, [refresh])
-  const [sync,setSync]=useState<SyncMonth|null>(null)
-  const [revision,bump]=useState(0)
-  const returned=useRef(false)
-  useEffect(()=>{
-    if(store!==remote)return
-    let active=true, working=false
-    const pull=async()=>{
-      if(working||document.hidden)return
-      working=true
-      try{
-        const data=await calendarRequest<SyncMonth>('month',{month:month.toFormat('yyyy-MM')})
-        if(!active)return
-        setSync(data)
-        if(!returned.current){
-          returned.current=true
-          const status=new URLSearchParams(location.search).get('calendar')
-          if(data.pending||status==='failed')setConnection(true)
-          if(status==='failed')toast('Your calendar wasn’t connected. Try again.', 'bad')
-          if(status)history.replaceState(null,'',location.pathname)
-        }
-      }catch{if(active)setSync(old=>({...old,connected:old?.connected??false,pending:false,issue:true,events:[]}))}
-      finally{working=false}
-    }
-    void pull()
-    const id=setInterval(pull,60000)
-    document.addEventListener('visibilitychange',pull)
-    return ()=>{active=false;clearInterval(id);document.removeEventListener('visibilitychange',pull)}
-  },[month,store,revision,toast])
-  const items = useMemo(() => occurrences([...events,...(sync?.events||[])], exceptions, month.toISODate()!, month.plus({ months: 1 }).toISODate()!), [events, exceptions, month,sync])
+  const items = useMemo(() => occurrences(events, exceptions, month.toISODate()!, month.plus({ months: 1 }).toISODate()!), [events, exceptions, month])
   const onDay = (date: string) => items.filter(x => wall(x.start_local) < wall(date).plus({ days: 1 }) && wall(x.end_local) > wall(date))
   const days = Array.from({ length: month.daysInMonth! }, (_, i) => month.plus({ days: i }))
   const moveMonth = (delta: number) => {
@@ -94,8 +63,6 @@ export function CalendarTab({ me, connectionsOpen = false, onCloseConnections, s
   }
   return <>
     <section className="our-calendar" style={{ '--calendar-person': COLOURS[me.slug] } as React.CSSProperties}>
-      {sync?.issue&&<button className="cal-connect" onClick={()=>setConnection(true)}>Calendar sync needs attention</button>}
-      {(!sync?.connected&&(sync||store!==remote))&&<button className="cal-connect"  onClick={() => setConnection(true)}><Icon name="calendar" size={20} /><span>{sync?.pending?'Choose your calendars':'Connect your calendar'}</span><Icon name="chevron" size={16} /></button>}
       <div className="cal-month-head">
         <div><h1 className="display">{month.toFormat('MMMM')}</h1><span className="cal-year">{month.year}</span></div>
         <div className="cal-arrows"><button aria-label="Previous month" disabled={month.toFormat('yyyy-MM') === FIRST_MONTH} onClick={() => moveMonth(-1)}>‹</button><button aria-label="Next month" onClick={() => moveMonth(1)}>›</button></div>
@@ -118,7 +85,6 @@ export function CalendarTab({ me, connectionsOpen = false, onCloseConnections, s
       </button>)}
     </section>
     <Fab label="Add event" onClick={() => setEditor({ scope: 'series' })} />
-    <CalendarConnections provider={sync?.provider} outlook={!!sync?.outlook} preview={store!==remote} connected={!!sync?.connected} pending={!!sync?.pending} reload={()=>{setSync(null);bump(x=>x+1)}} open={connection || connectionsOpen} onClose={() => { setConnection(false); onCloseConnections?.() }} />
     <Sheet open={!!detail} onClose={() => { if (!busy) setDetail(null) }} title={detail?.title}>
       {detail && <div className="cal-detail">
         <p style={{ color: COLOURS[detail.event.created_by] }}>Added by {nameOf(detail.event.created_by)}</p>
@@ -126,8 +92,7 @@ export function CalendarTab({ me, connectionsOpen = false, onCloseConnections, s
         <p>{detail.all_day ? `All day${wall(detail.end_local).diff(wall(detail.start_local), 'days').days > 1 ? ` · Until ${wall(detail.end_local).minus({ days: 1 }).toFormat('d MMM yyyy')}` : ''}` : `${local(detail.start_local).toFormat('h:mm a')} – ${local(detail.end_local).toFormat('d MMM, h:mm a')} · Melbourne`}</p>
         {detail.location && <p>{detail.location}</p>}
         <p>{repeatLabel(detail.event.repeat)}</p>
-        <p className="cal-sync-note">{detail.event.id.includes('/')?'Edit this event in its original calendar.':'Saved in Our Calendar.'}</p>
-        {detail.event.id.includes('/')?null:detail.event.repeat.frequency !== 'none' ? <><button className="btn btn-accent btn-block" disabled={busy} onClick={() => beginEdit('one')}>Edit this occurrence</button><button className="btn btn-quiet btn-block" disabled={busy} onClick={() => beginEdit('series')}>Edit whole series</button><button className="btn btn-danger btn-block" disabled={busy} onClick={() => void remove('one')}>Delete this occurrence</button><button className="btn btn-danger btn-block" disabled={busy} onClick={() => void remove('series')}>Delete whole series</button></> : <><button className="btn btn-accent btn-block" disabled={busy} onClick={() => beginEdit('series')}>Edit event</button><button className="btn btn-danger btn-block" disabled={busy} onClick={() => void remove('series')}>Delete event</button></>}
+        {detail.event.repeat.frequency !== 'none' ? <><button className="btn btn-accent btn-block" disabled={busy} onClick={() => beginEdit('one')}>Edit this occurrence</button><button className="btn btn-quiet btn-block" disabled={busy} onClick={() => beginEdit('series')}>Edit whole series</button><button className="btn btn-danger btn-block" disabled={busy} onClick={() => void remove('one')}>Delete this occurrence</button><button className="btn btn-danger btn-block" disabled={busy} onClick={() => void remove('series')}>Delete whole series</button></> : <><button className="btn btn-accent btn-block" disabled={busy} onClick={() => beginEdit('series')}>Edit event</button><button className="btn btn-danger btn-block" disabled={busy} onClick={() => void remove('series')}>Delete event</button></>}
       </div>}
     </Sheet>
     {editor && <EventEditor me={me} day={selected} editor={editor} onClose={() => setEditor(null)} onSave={async (fields, repeat, id) => {
@@ -187,7 +152,6 @@ function EventEditor({ me, day, editor, onClose, onSave }: {
         {(frequency === 'monthly' || frequency === 'yearly') && <p className="cal-sync-note">Dates that don’t exist in a month or year are skipped.</p>}
       </>}</>}
       <Field label="Location · Optional"><input value={location} maxLength={300} onChange={e => setLocation(e.target.value)} /></Field>
-      <p className="cal-sync-note">Shared with both of you and copied to connected calendars.</p>
       {error && <p role="alert" className="cal-error">{error}</p>}
     </form>
   </Sheet>

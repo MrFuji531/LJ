@@ -1,3 +1,4 @@
+import { WidgetSetup } from './WidgetSetup'
 import { useState } from 'react'
 import './Settings.css'
 
@@ -29,14 +30,14 @@ export function Settings({
   open,
   onClose,
   session,
+  calendarAvailable,
   me,
-  onOpenCalendars,
 }: {
   open: boolean
   onClose: () => void
+  calendarAvailable: boolean
   session: ReturnType<typeof useSession>
   me: Profile
-  onOpenCalendars?: () => void
 }) {
   const toast = useToast()
   const confirm = useConfirm()
@@ -112,8 +113,8 @@ export function Settings({
         </div>
       </div>
 
-      {onOpenCalendars && <div className="set-block"><button className="btn btn-quiet btn-block" onClick={() => { onClose(); onOpenCalendars() }}><Icon name="calendar" size={18} /> Calendars</button></div>}
 
+      {open && calendarAvailable && <WidgetSetup key={me.slug} />}
       {/* ---- sync ---- */}
       <div className="set-block">
         <span className="eyebrow">Sync</span>

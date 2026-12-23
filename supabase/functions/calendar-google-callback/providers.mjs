@@ -1,6 +1,5 @@
 import { DateTime } from 'npm:luxon@3.7.2'
 import { XMLParser } from 'npm:fast-xml-parser@5.12.1'
-import ICAL from 'npm:ical.js@2.2.1'
 import rules from 'npm:rrule@2.8.1'
 import { payload, zone } from './events.mjs'
 
@@ -96,33 +95,6 @@ export function ics(body, id, version) {
     '',
   ].map(fold).join('\r\n')
 }
-export function parseICS(text) {
-  const root = new ICAL.Component(ICAL.parse(text))
-  return root.getAllSubcomponents('vevent').flatMap((c) => {
-    const uid = c.getFirstPropertyValue('uid')
-    if (
-      !uid || uid.endsWith('@lj-calendar') ||
-      c.getFirstPropertyValue('status') === 'CANCELLED'
-    ) return []
-    const ev = new ICAL.Event(c)
-    const time = (v, name) => {
-      if (v.isDate) return { date: v.toString() }
-      const tz = c.getFirstProperty(name)?.getParameter('tzid')
-      const local = DateTime.fromISO(v.toString(), { zone: tz || zone })
-      return {
-        dateTime: local.isValid ? local.toISO() : v.toJSDate().toISOString(),
-      }
-    }
-    return [{
-      iCalUID: uid,
-      summary: ev.summary,
-      location: ev.location,
-      start: time(ev.startDate, 'dtstart'),
-      end: time(ev.endDate, 'dtend'),
-    }]
-  })
-}
-
 export function appleURL(path, base = 'https://caldav.icloud.com/') {
   const u = new URL(path, base)
   if (
@@ -163,17 +135,15 @@ export function apple(credentials) {
     }
     throw Error('redirect')
   }
-  async function dav(url, props, depth = '0', report = false) {
+  async function dav(url, props, depth = '0') {
     const { text, target } = await request(
       url,
-      report ? 'REPORT' : 'PROPFIND',
-      report ? props : envelope('d:propfind', '<d:prop>' + props + '</d:prop>'),
+      'PROPFIND',
+      envelope('d:propfind', '<d:prop>' + props + '</d:prop>'),
       { 'Content-Type': 'application/xml; charset=utf-8', Depth: depth },
     )
     if (/<!DOCTYPE/i.test(text)) throw Error('invalid response')
     const data = xml.parse(text).multistatus
-    // An empty CalDAV collection returns a successful, empty multistatus.
-    if (data === '' && report) return []
     if (!data || typeof data !== 'object') throw Error('invalid response')
     return many(data.response).map((r) => ({
       href: appleURL(r.href, target),
@@ -210,20 +180,6 @@ export function apple(credentials) {
           ['all', 'write', 'bind'].some((k) => k in p)
         ),
       }))
-    },
-    async events(id, from) {
-      const range = ' start="' + from.toUTC().toFormat("yyyyMMdd'T'HHmmss'Z'") +
-        '" end="' +
-        from.plus({ months: 1 }).toUTC().toFormat("yyyyMMdd'T'HHmmss'Z'") + '"'
-      const report = envelope(
-        'c:calendar-query',
-        '<d:prop><c:calendar-data><c:expand' + range +
-          '/></c:calendar-data></d:prop><c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT"><c:time-range' +
-          range + '/></c:comp-filter></c:comp-filter></c:filter>',
-      )
-      return (await dav(id, report, '1', true)).flatMap((r) =>
-        r['calendar-data'] ? parseICS(r['calendar-data']) : []
-      )
     },
     async write(id, item, body, version) {
       const url = appleURL(id).replace(/\/?$/, '/') + item.remote + '.ics'
@@ -279,31 +235,6 @@ export function outlook(bearer) {
         name: c.name,
         write: c.canEdit,
       }))
-    },
-    async events(id, from) {
-      const q = new URLSearchParams({
-        startDateTime: from.toISO(),
-        endDateTime: from.plus({ months: 1 }).toISO(),
-        $top: '500',
-        $select:
-          'id,iCalUId,subject,start,end,isAllDay,location,isCancelled,transactionId',
-      })
-      return (await pages(path(id) + 'calendarView?' + q)).filter((e) =>
-        !e.isCancelled && !e.transactionId?.startsWith('lj-')
-      ).map((e) => {
-        const time = (t) =>
-          e.isAllDay
-            ? { date: t.dateTime.slice(0, 10) }
-            : { dateTime: t.dateTime + (t.timeZone === 'UTC' ? 'Z' : '') }
-        return {
-          id: e.id,
-          iCalUID: e.iCalUId,
-          summary: e.subject,
-          start: time(e.start),
-          end: time(e.end),
-          location: e.location?.displayName,
-        }
-      })
     },
     async write(id, item, body) {
       const endpoint = graph + path(id) + 'events'

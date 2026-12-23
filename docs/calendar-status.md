@@ -1,14 +1,12 @@
-# Calendar deployment
+# LJ Calendar and LJ Today
 
-- The live 0011 migration gates calendar access by server time. James has preview access. Lee needs enabled=true and 2026-12-24 13:00 UTC (midnight Melbourne). The frontend checks on startup, foreground and every 15 seconds.
-- Apply 0012 once to Positions. It uses the same public anon JWT as the app for gateway routing and a separate randomly generated private worker credential. Never replace the anon JWT with a privileged key. The cron task runs every minute and sends requests only when a destination is connected.
-- Deploy calendar-google-callback with JWT verification enabled. Google returns to https://mrfuji531.github.io/LJ/ and the signed-in app exchanges the code through the function. The Google client ID and secret are in Supabase Edge Function secrets. No connection tokens belong in the client.
-- Test Google sign-in with James. Choose a private writable destination and optionally display other calendars. Validate creation, edits, cancellation and removal in a test calendar. Check the Google audience before release. Testing mode restricts sign-in to listed users.
-- Each account chooses its own source calendars and one destination. Phone-only, iCloud and Outlook accounts do not connect through Google. External events are read on demand and edited at source. App events sync out from LJ. Disconnect leaves copies in place and removes mappings, so reconnecting can create extra copies.
-- Run npm run test:calendar and npm run build:pages. Check the live release row, deployment, scheduled job and signed-in profiles separately. Never notify Lee before the reveal.
+James has early access. The database release check and widget service require enabled=true and 2026-12-24 13:00 UTC for Lee. The app waits for the initial access check and rechecks every 15 seconds and on foreground.
 
-## Additional providers
+The web app only reads and edits LJ events. The earlier calendar provider setup is retired. The legacy callback no longer imports events. Do not enable provider sync for the widget.
 
-Migration 0013 adds provider selection and Outlook copy IDs. Keep LJ_CALENDAR_KEY stable. Replacing this server secret makes saved encrypted credentials unreadable. Each profile can connect one provider. Apple uses a revocable app-specific password for CalDAV. Microsoft requires OUTLOOK_CLIENT_ID and OUTLOOK_CLIENT_SECRET from a web application registration accepting personal and organisational accounts with the same Pages redirect as Google, delegated Calendars.ReadWrite and offline_access. Outlook repeats use individual occurrences across a rolling 13 months.
+Apply migration 0014 and deploy lj-today with JWT verification and its deno.json import map. The web app uses an authenticated session for pairing and revocation. The companions use the project's public gateway key plus a separate revocable widget key. Never put a service role key in the apps. Each profile can pair one key at a time.
 
-Run deno test --no-lock --node-modules-dir=none --allow-env=LJ_CALENDAR_KEY tests/calendar-providers.deno.mjs with a clean test environment. Provider tests use simulated responses. Real account authorisation, syncing and Google audience verification remain separate checks.
+Run npm run test:calendar and npm run build:pages. Test the feed with deno test --config supabase/functions/lj-today/deno.json --no-lock --node-modules-dir=none --allow-env=SUPABASE_URL,SUPABASE_SERVICE_ROLE_KEY tests/today.deno.mjs.
+
+Build Android with bash widgets/android/build.sh using SDK 35 and a JDK. Copy the signed installer to public/LJ-Today.apk. Keep the signing key private and stable for upgrades.
+Open widgets/ios/LJToday.xcodeproj in Xcode. Set the signing team on both targets and register the shared App Group in Shared.entitlements before distribution. The simulator build requires no paid account. The installable iPhone build needs provisioning.
