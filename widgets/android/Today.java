@@ -15,7 +15,7 @@ public class Today extends AppWidgetProvider {
     static String key(Context c){return c.getSharedPreferences("lj",0).getString("key","");}
     static int[] ids(Context c){return AppWidgetManager.getInstance(c).getAppWidgetIds(new ComponentName(c,Today.class));}
     @Override public void onReceive(Context c,Intent intent){
-        if("app.lj.ROLLOVER".equals(intent.getAction())){
+        if("app.lj.ROLLOVER".equals(intent.getAction()) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())){
             render(c,cached(c),"Couldn’t refresh");
             onUpdate(c,AppWidgetManager.getInstance(c),ids(c));
         } else super.onReceive(c,intent);
@@ -63,7 +63,7 @@ public class Today extends AppWidgetProvider {
         return data==null?note:"Paired. Hold your home screen, choose Widgets, then LJ Today (4 × 4).";
     }
     static PendingIntent tap(Context c,String day){
-        Intent intent=day==null?new Intent(c,Setup.class):new Intent(Intent.ACTION_VIEW,Uri.parse("https://mrfuji531.github.io/LJ/?ljDay="+day));
+        Intent intent=day==null?new Intent(c,Setup.class):new Intent(c,OpenCalendar.class).setData(Uri.parse(OpenCalendar.HOME+"?ljDay="+day));
         return PendingIntent.getActivity(c,0,intent,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
     }
     static void render(Context c,JSONObject data,String note){
