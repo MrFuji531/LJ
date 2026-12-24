@@ -13,14 +13,14 @@ export type CalendarStore = {
 }
 const remote: CalendarStore = { read: readCalendar, save: saveEvent, remove: deleteEvent }
 
-export function CalendarTab({ me, store = remote }: {
-  me: Profile; store?: CalendarStore
+export function CalendarTab({ me, target, store = remote }: {
+  me: Profile; target?: {day:string} | null; store?: CalendarStore
 }) {
   const [initialDay] = useState(() => {
     const url = new URL(location.href)
-    const target = url.searchParams.get('ljDay')
-    if (target) {
-      if (/^\d{4}-\d{2}-\d{2}$/.test(target) && local(target).isValid && target >= FIRST_MONTH + '-01') return target
+    const requested = url.searchParams.get('ljDay') || target?.day
+    if (requested) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(requested) && local(requested).isValid && requested >= FIRST_MONTH + '-01') return requested
     }
     return today() < FIRST_MONTH + '-01' ? FIRST_MONTH + '-01' : today()
   })
@@ -40,6 +40,14 @@ export function CalendarTab({ me, store = remote }: {
   const [detail, setDetail] = useState<Occurrence | null>(null)
   const [editor, setEditor] = useState<{ occurrence?: Occurrence; scope: 'one' | 'series' } | null>(null)
   const [busy, setBusy] = useState(false)
+  const handled = useRef(target)
+  useEffect(() => {
+    if (!target || handled.current === target || busy || editor) return
+    handled.current = target
+    setDetail(null)
+    setMonth(local(target.day).startOf('month'))
+    setSelected(target.day)
+  }, [target, busy, editor])
   const toast = useToast(), confirm = useConfirm()
   const alive = useRef(true), request = useRef(0)
   const refresh = useCallback(async () => {

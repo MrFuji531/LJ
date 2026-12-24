@@ -60,7 +60,7 @@ export function WidgetSetup() {
     <p role="status">{note}</p>
     {!android && <>
       <strong>5. Add to your Home Screen</strong>
-      <p>Hold an empty spot, tap Edit → Add Widget and find Scriptable. Add the large square. Hold the widget, tap Edit Widget and choose LJ Week under Script. Tapping the widget opens LJ through Shortcuts.</p>
+      <p>Hold an empty spot, tap Edit → Add Widget and find Scriptable. Add the large square. Hold the widget, tap Edit Widget and choose LJ Week under Script. Tap a day to open that date in saved LJ. Allow Scriptable to open Shortcuts if asked.</p>
     </>}
     <p>Next week starts Sunday at 8:30 pm Melbourne time. Your phone controls when the widget refreshes.</p>
     <button disabled={busy} className="btn btn-quiet btn-block" onClick={()=>void change('revoke')}>Remove widget access</button>

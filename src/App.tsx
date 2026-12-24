@@ -39,6 +39,7 @@ export function App() {
   const [calendarState, setCalendarState] = useState({ available: false, released: false, who: '' })
   const [retry, setRetry] = useState(0)
   const [unreachable, setUnreachable] = useState(false)
+  const [widgetTarget,setWidgetTarget] = useState<{day:string; who:string} | null>(null)
   const landed = useRef('')
   const whoKey = 'who' in session.state ? session.state.who : ''
   const calendarAvailable = calendarState.available && calendarState.who === whoKey && session.state.kind === 'ready'
@@ -46,6 +47,7 @@ export function App() {
 
   useEffect(() => {
     if (session.state.kind !== 'ready') {
+      setWidgetTarget(null)
       landed.current = ''
       setUnreachable(false)
       setCalendarState({ available: false, released: false, who: '' })
@@ -53,9 +55,15 @@ export function App() {
     }
     let active = true, sequence = 0
     let midnight: number | undefined
-    const check = async () => {
+    const standalone = window.matchMedia('(display-mode: standalone)').matches ||
+      (navigator as Navigator & { standalone?: boolean }).standalone === true
+    let arriving = false
+    const check = async (arrival = false) => {
+      if (arriving || !active) return
+      arriving = arrival && standalone && !document.hidden && !new URL(location.href).searchParams.has('ljDay')
       const id = ++sequence
-      const access = await calendarAccess(5000)
+      const access = await calendarAccess(5000, arriving)
+      arriving = false
       if (!active || id !== sequence) return
       if (!access) {
         // A timeout is not a denial. Keep the last authorised screen in place.
@@ -69,20 +77,30 @@ export function App() {
         midnight = window.setTimeout(check, delay + 50)
       }
       setCalendarState({ ...access, who: whoKey })
+      if (access.available && access.widgetDay) {
+        setWidgetTarget({day:access.widgetDay,who:whoKey})
+        setSettingsOpen(false)
+        setTab('calendar')
+        window.scrollTo(0,0)
+      }
       // The server allows James now and Lee when the scheduled release begins.
       if (access.available && landed.current !== whoKey) {
         landed.current = whoKey
         setTab('calendar')
       }
     }
-    void check()
+    const resume = () => { if (!document.hidden) void check(true) }
+    // Allow React to cancel a transient mount before consuming a one-use date.
+    queueMicrotask(() => { if (active) void check(true) })
     const timer = window.setInterval(() => { if (!document.hidden) void check() }, 15000)
-    window.addEventListener('online', check)
-    document.addEventListener('visibilitychange', check)
-    return () => { active = false; window.clearTimeout(midnight); window.removeEventListener('online',check); clearInterval(timer); document.removeEventListener('visibilitychange', check) }
+    window.addEventListener('pageshow', resume)
+    window.addEventListener('online', resume)
+    document.addEventListener('visibilitychange', resume)
+    return () => { active = false; window.clearTimeout(midnight); window.removeEventListener('pageshow',resume); window.removeEventListener('online',resume); clearInterval(timer); document.removeEventListener('visibilitychange', resume) }
   }, [session.state.kind, whoKey, retry])
 
   const changeTab = useCallback((next: TabId) => {
+    setWidgetTarget(null)
     setTab(next)
     localStorage.setItem(LS_TAB, next)
     // Each room starts at the top.
@@ -140,7 +158,7 @@ export function App() {
           />
 
           <main className="main" key={`${visibleTab}-${whoKey}`}>
-            {visibleTab === 'calendar' && <CalendarTab me={me} />}
+            {visibleTab === 'calendar' && <CalendarTab me={me} target={widgetTarget?.who === whoKey ? widgetTarget : null} />}
             {visibleTab === 'positions' && <PositionsTab me={me} />}
             {visibleTab === 'cuisines' && <CuisinesTab me={me} />}
             {visibleTab === 'movies' && <TitlesTab kind="movie" me={me} />}

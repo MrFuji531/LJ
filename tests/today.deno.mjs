@@ -12,6 +12,10 @@ Deno.test('LJ Today limits data, gates Lee and supports key replacement and remo
       case 'user':return Response.json({email,id:'test'})
       case 'lj_calendar_release':return Response.json({enabled:released,release_at:'2020-01-01'})
       case 'lj_today_keys':
+        if(opts.method==='PATCH'&&keyRow&&u.searchParams.get('digest')==='eq.'+keyRow.digest){
+          Object.assign(keyRow,JSON.parse(opts.body))
+          return Response.json([keyRow])
+        }
         if(opts.method==='POST') keyRow=JSON.parse(opts.body)
         if(opts.method==='DELETE') keyRow=null
         return Response.json(keyRow&&u.searchParams.get('digest')==='eq.'+keyRow.digest?[keyRow]:[])
@@ -34,7 +38,14 @@ Deno.test('LJ Today limits data, gates Lee and supports key replacement and remo
     const week=await (await run({action:'week',key})).json()
     assert.equal(week.week.days.length,7)
     assert.deepEqual(week.week.days.flatMap(d=>d.items),result.items)
+    const tap=(key,selectedDay)=>run({action:'selectDay',key,selectedDay})
+    assert.equal((await tap(key,'2099-11-01')).status,400)
+    assert.equal((await tap(key,today())).status,200)
+    assert.equal(keyRow.selected_day,today())
+    assert.ok(Date.parse(keyRow.selected_until)>Date.now())
     const next=await (await pair()).json()
+    assert.equal(keyRow.selected_day,null)
+    assert.equal((await tap(key,today())).status,403)
     assert.equal((await view(key)).status,403)
     await run({action:'revoke'})
     assert.equal((await view(next.key)).status,403)
@@ -43,6 +54,7 @@ Deno.test('LJ Today limits data, gates Lee and supports key replacement and remo
     const lee=await (await pair()).json()
     assert.equal((await view(lee.key)).status,200)
     released=false
+    assert.equal((await tap(lee.key,today())).status,403)
     assert.equal((await view(lee.key)).status,403)
   }finally{globalThis.fetch=oldFetch;Deno.serve=oldServe}
 })

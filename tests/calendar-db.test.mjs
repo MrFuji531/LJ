@@ -14,10 +14,23 @@ test('calendar database permissions, release gate and atomic writes', async t =>
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.user',true),'')::uuid $$;
     insert into auth.users values('${james}','james@lj.app'),('${lee}','lee@lj.app'),('${stranger}','someone@example.com');`)
   await db.exec(await readFile(new URL('../supabase/migrations/0011_calendar.sql',import.meta.url),'utf8'))
+  await db.exec('create role service_role')
+  for(const name of ['0014_today','0015_widget_day']) await db.exec(await readFile(new URL('../supabase/migrations/'+name+'.sql',import.meta.url),'utf8'))
+  const arrival=async()=> (await db.query('select public.lj_widget_arrival() as v')).rows[0].v
   const as = async who => { await db.exec('reset role'); await db.query("select set_config('request.user',$1,false)",[who]); await db.exec('set role authenticated') }
   const access=async()=> (await db.query('select public.lj_calendar_access() as v')).rows[0].v
   const save=async(version=null,occurrence=null,payload=fields)=>db.query('select public.lj_calendar_save($1,$2,$3,$4)',[id,version,occurrence,JSON.stringify(payload)])
   const del=async(version,occurrence=null)=>db.query('select public.lj_calendar_delete($1,$2,$3)',[id,version,occurrence])
+  await t.test('widget dates are profile-specific, time-limited, gated and consumed once',async()=>{
+    await db.exec("insert into lj_today_keys values ('lee','a','2026-12-26',now()+interval '90 seconds'),('james','b','2026-12-25',now()-interval '1 second')")
+    await as(lee); assert.equal((await arrival()).widgetDay,undefined)
+    await as(james); assert.equal((await arrival()).widgetDay,undefined)
+    await db.exec("reset role;update lj_today_keys set selected_until=now()+interval '90 seconds'")
+    await as(james); assert.equal((await arrival()).widgetDay,'2026-12-25')
+    assert.equal((await arrival()).widgetDay,undefined)
+    await db.exec('reset role;set role anon')
+    await assert.rejects(arrival(),/permission denied/)
+  })
   await t.test('James preview, Lee hidden, other users excluded',async()=>{
     await as(james); assert.deepEqual(await access(),{available:true,released:false})
     await as(lee); assert.deepEqual(await access(),{available:false,released:false}); await assert.rejects(save(),/unavailable/)
@@ -35,6 +48,8 @@ test('calendar database permissions, release gate and atomic writes', async t =>
     await as(lee); assert.equal((await access()).available,false)
     await db.exec('reset role'); await db.exec("update public.lj_calendar_release set release_at=now()-interval '1 second'")
     await as(lee); assert.deepEqual(await access(),{available:true,released:true})
+    assert.equal((await arrival()).widgetDay,'2026-12-26')
+    assert.equal((await arrival()).widgetDay,undefined)
     await as(stranger); assert.deepEqual(await access(),{available:false,released:false})
   })
   await t.test('either partner can edit; stale versions rejected; author unchanged',async()=>{

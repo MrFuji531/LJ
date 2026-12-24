@@ -23,10 +23,10 @@ Deno.serve(async req=>{
   if(req.method==='OPTIONS') return new Response(null,{headers})
   if(req.method!=='POST') return send({},405)
   try {
-    const {action,key}=await req.json()
+    const {action,key,selectedDay}=await req.json()
     const keys=()=>db.from('lj_today_keys')
     let person:string | undefined
-    if(action==='today'||action==='week'){
+    if(action==='today'||action==='week'||action==='selectDay'){
       if(typeof key!=='string'||key.length!==36) return send({},403)
       const {data,error}=await keys().select('person').eq('digest',await digest(key)).maybeSingle()
       if(error) throw error
@@ -40,9 +40,20 @@ Deno.serve(async req=>{
       const {data,error}=await db.from('lj_calendar_release').select('*').single()
       if(error||!data.enabled||!(Date.parse(data.release_at)<=Date.now())) return send({},403)
     } else if(person!=='james') return send({},403)
+    if(action==='selectDay'){
+      if(typeof selectedDay!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(selectedDay)) return send({},400)
+      const chosen=local(selectedDay)
+      const now=local(today())
+      if(!chosen.isValid || selectedDay<'2026-12-01' || Math.abs(chosen.diff(now,'days').days)>7) return send({},400)
+      const {data,error}=await keys().update({
+        selected_day:selectedDay,selected_until:new Date(Date.now()+90000).toISOString()
+      }).eq('person',person).eq('digest',await digest(key)).select('person').maybeSingle()
+      if(error) throw error
+      return data ? send({ok:true}) : send({},403)
+    }
     if(action==='pair'){
       const secret=crypto.randomUUID()
-      const {error}=await keys().upsert({person,digest:await digest(secret)})
+      const {error}=await keys().upsert({person,digest:await digest(secret),selected_day:null,selected_until:null})
       if(error) throw error
       return send({key:secret})
     }

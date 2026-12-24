@@ -34,18 +34,22 @@ function message(value) {
   note.lineLimit = 5
   widget.addSpacer()
 }
-async function fetchWeek(key) {
+async function requestLJ(key,selectedDay) {
   const request = new Request("__URL__/functions/v1/lj-today")
   request.method = "POST"
   request.timeoutInterval = 8
   request.headers = {"Content-Type":"application/json", "Authorization":"Bearer __ANON__"}
-  request.body = JSON.stringify({action:"week",key})
+  request.body = JSON.stringify(selectedDay ? {action:"selectDay",key,selectedDay} : {action:"week",key})
   let result
   try { result = await request.loadJSON() }
   catch (error) {
     if (!request.response || ![401,403].includes(request.response.statusCode)) throw error
   }
   if ([401,403].includes(request.response.statusCode)) return null
+  if (selectedDay) {
+    if (!result || !result.ok) throw Error("Date unavailable")
+    return result
+  }
   if (!result || !result.week || result.week.days.length !== 7) throw Error("No week")
   return result
 }
@@ -83,7 +87,7 @@ function render(data, offline) {
   week.days.forEach((day, i) => {
     widget.addSpacer()
     const row = widget.addStack()
-    row.url = openLJ
+    row.url = "scriptable:///run/" + encodeURIComponent(Script.name()) + "?ljDay=" + day.iso
     row.centerAlignContent()
     row.setPadding(4, 5, 4, 5)
     if (day.iso === today) { row.backgroundColor = new Color("#342029"); row.cornerRadius = 9 }
@@ -128,7 +132,7 @@ async function main() {
   const key = saved || (config.runsInWidget ? "" : await pair())
   if (!key) return message("Run LJ Week in Scriptable to connect.")
   let data, offline = false
-  try { data = await fetchWeek(key) }
+  try { data = await requestLJ(key) }
   catch {
     offline = true
     if (saved && files.fileExists(cache)) {
@@ -147,7 +151,24 @@ async function main() {
   }
   render(data,offline)
 }
-await main()
-if (config.runsInWidget) Script.setWidget(widget)
-else await widget.presentLarge()
+const selectedDay = !config.runsInWidget && args.queryParameters.ljDay
+if (selectedDay && /^\d{4}-\d{2}-\d{2}$/.test(selectedDay)) {
+  let ready = false
+  try {
+    ready = Keychain.contains(store) && !!(await requestLJ(Keychain.get(store), selectedDay))
+  } catch { /* Opening LJ still works when the day cannot be sent. */ }
+  if (!ready) {
+    const notice = new Alert()
+    notice.title = "Couldn’t select that day"
+    notice.message = "Check your connection and widget key, then try again."
+    notice.addAction("Open LJ anyway")
+    notice.addCancelAction("Cancel")
+    ready = await notice.presentAlert() === 0
+  }
+  if (ready) Safari.open(openLJ)
+} else {
+  await main()
+  if (config.runsInWidget) Script.setWidget(widget)
+  else await widget.presentLarge()
+}
 Script.complete()
