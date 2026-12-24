@@ -42,8 +42,8 @@ export function WidgetSetup() {
       <a className="btn btn-quiet btn-block" href={import.meta.env.BASE_URL+"LJ-Today.apk"} download>Download LJ Today for Android</a>
     </> : <>
       <strong>1. Open LJ from the widget</strong>
-      <p>Keep LJ on your Home Screen. Download Open LJ, tap the file in Downloads and choose Add Shortcut. Keep the name Open LJ.</p>
-      <a className="btn btn-accent btn-block" href={import.meta.env.BASE_URL+"Open%20LJ.shortcut"} download="Open LJ.shortcut">Download Open LJ</a>
+      <p>Keep LJ on your Home Screen. Download the ZIP. In Files → Downloads, tap Open-LJ.zip to unpack it. Tap Open LJ.shortcut, then Add Shortcut. Keep the name Open LJ.</p>
+      <a className="btn btn-accent btn-block" href={import.meta.env.BASE_URL+"Open-LJ.zip"} download="Open-LJ.zip">Download Open LJ (ZIP)</a>
       <p>Run Open LJ once in Apple Shortcuts. Check it opens your saved LJ app, then return here.</p>
       <strong>2. Install Scriptable</strong>
       <a className="btn btn-quiet btn-block" href="https://apps.apple.com/au/app/scriptable/id1405459188" target="_blank" rel="noreferrer">Get Scriptable</a>
