@@ -93,8 +93,9 @@ function render(data, offline) {
     row.setPadding(4, 5, 4, 5)
     if (day.iso === today) { row.backgroundColor = new Color("#342029"); row.cornerRadius = 9 }
     const date = row.addStack()
-    date.size = new Size(51, 0)
+    date.size = new Size(49, 0)
     text(date, day.label, 12, day.iso === today ? "#FF89A3" : "#CAB9B4", true)
+    date.addSpacer()
     const entries = row.addStack()
     entries.layoutVertically()
     entries.spacing = 2
@@ -110,9 +111,8 @@ function render(data, offline) {
       stripe.backgroundColor = new Color(color)
       stripe.cornerRadius = 2
       line.addSpacer(5)
-      const title = line.addStack()
-      title.size = new Size(Math.max(64,Math.min(width - (hidden ? 252 : 217),165)), 16)
-      text(title, item.title, 13)
+      // Keep the title against the stripe. Only the gap before the time flexes.
+      text(line, item.title, 13)
       line.addSpacer()
       text(line, item.time, 11, color)
     }

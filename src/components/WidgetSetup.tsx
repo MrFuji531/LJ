@@ -12,7 +12,7 @@ export function WidgetSetup() {
     if (android) return
     const abort = new AbortController()
     setFailed(false)
-    void fetch(import.meta.env.BASE_URL+'LJ-Week.scriptable?v=refresh3', {signal:abort.signal}).then(async res => {
+    void fetch(import.meta.env.BASE_URL+'LJ-Week.scriptable?v=align4', {signal:abort.signal}).then(async res => {
       if (!res.ok) throw Error()
       const data = await res.json()
       if (data.name !== 'LJ Week' || !data.script?.includes('Script.complete()')) throw Error()
