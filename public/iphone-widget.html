@@ -26,7 +26,8 @@ button{background:#c2a0ff;color:#150f13}button:disabled{opacity:.6}textarea{widt
 <p>Return to the saved LJ app → Settings → LJ Today widget. Create and copy the private key. Run <b>LJ Week</b> in Scriptable and paste the key when asked.</p>
 <h2>4. Add the widget</h2>
 <p>Hold an empty spot on your Home Screen → Edit → Add Widget → Scriptable. Add the large square. Hold it, tap Edit Widget and select <b>LJ Week</b> under Script.</p>
-<p>For day taps, install <b>Open LJ</b> from LJ Settings in Apple Shortcuts. You can skip this if you already have it.</p>
+<p>For day taps, install <b>Open LJ</b> from LJ Settings in Apple Shortcuts. If the wrong app opens, download the updated shortcut, unpack the ZIP in Files and choose Replace when adding Open LJ. Your existing widget and key will keep working.</p>
+<a href="./Open-LJ-v2.zip" download>Download updated Open LJ</a>
 <script>
 const copy=document.getElementById('copy'), source=document.getElementById('source'), note=document.getElementById('status')
 fetch('./LJ-Week.scriptable?v=day2').then(r=>r.json()).then(data=>{
