@@ -3,20 +3,23 @@ import { sb } from '../lib/supabase'
 
 export function WidgetSetup() {
   const android = /Android/i.test(navigator.userAgent)
-  const fileUrl = import.meta.env.BASE_URL + 'LJ-Week.scriptable'
-  const [file, setFile] = useState<File | null>(null)
+  const [code,setCode] = useState('')
+  const [copyNote,setCopyNote] = useState('')
+  const [manual,setManual] = useState(false)
+  const [failed,setFailed] = useState(false)
+  const [attempt,setAttempt] = useState(0)
   useEffect(() => {
-    if (android || !navigator.canShare) return
+    if (android) return
     const abort = new AbortController()
-    void fetch(fileUrl, {signal:abort.signal}).then(async res => {
-      if (!res.ok) return
-      const source = await res.text()
-      if (JSON.parse(source).name !== 'LJ Week') return
-      const f = new File([source], 'LJ-Week.scriptable', {type:'application/octet-stream'})
-      if (navigator.canShare({files:[f]})) setFile(f)
-    }).catch(()=>{})
+    setFailed(false)
+    void fetch(import.meta.env.BASE_URL+'LJ-Week.scriptable?v=day2', {signal:abort.signal}).then(async res => {
+      if (!res.ok) throw Error()
+      const data = await res.json()
+      if (data.name !== 'LJ Week' || !data.script?.includes('Script.complete()')) throw Error()
+      setCode(data.script)
+    }).catch(()=>{if (!abort.signal.aborted) setFailed(true)})
     return () => abort.abort()
-  },[fileUrl,android])
+  },[android,attempt])
   const [key, setKey] = useState('')
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
@@ -45,12 +48,20 @@ export function WidgetSetup() {
       <strong>2. Install Scriptable</strong>
       <a className="btn btn-quiet btn-block" href="https://apps.apple.com/au/app/scriptable/id1405459188" target="_blank" rel="noreferrer">Get Scriptable</a>
       <strong>3. Add LJ Week</strong>
-      <p>{file ? 'Choose Scriptable in the Share menu and confirm the import. If it’s missing, use the download below.' : 'Download the file, open Files → Downloads and tap LJ-Week.scriptable. Choose Scriptable and confirm the import.'}</p>
-      {file && <button className="btn btn-accent btn-block" onClick={async()=>{
-        try { await navigator.share({files:[file]}) }
-        catch (e) { if ((e as Error).name!=='AbortError') setNote('Use Download LJ Week and open the file in Files.') }
-      }}>Share to Scriptable</button>}
-      <a className="btn btn-quiet btn-block" href={fileUrl} download="LJ-Week.scriptable">Download LJ Week</a>
+      <p>Copy the code, then open Scriptable. Hold the blank editor and tap Paste. Tap the title, name it LJ Week and tap Done. If you don’t see the editor, tap + in Scriptable.</p>
+      {failed ? <button className="btn btn-quiet btn-block" onClick={()=>setAttempt(n=>n+1)}>Retry loading widget</button> :
+        <button className="btn btn-accent btn-block" disabled={!code} onClick={async()=>{
+          try {
+            await navigator.clipboard.writeText(code)
+            setCopyNote('Copied. Paste into Scriptable before copying your private key.')
+          } catch {
+            setManual(true)
+            setCopyNote('Hold the code below, then choose Select All and Copy.')
+          }
+        }}>{code ? 'Copy widget code' : 'Loading widget…'}</button>}
+      {copyNote && <p role="status">{copyNote}</p>}
+      {manual && <textarea readOnly aria-label="Widget code" rows={4} value={code} onFocus={e=>e.target.select()}/>}
+      <a className="btn btn-quiet btn-block" href="scriptable:///add">Open Scriptable</a>
       <strong>4. Connect once</strong>
       <p>Create and copy your key here. In Scriptable, run LJ Week, paste the key and tap Connect. You’ll see a preview.</p>
     </>}

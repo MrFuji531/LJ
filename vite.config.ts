@@ -17,7 +17,7 @@ export default defineConfig({
         // 207 position images push us well past the default 2 MiB cap
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         globPatterns: ['**/*.{js,css,html,svg,png,jpg,jpeg,webp,avif,woff2}'],
-        navigateFallbackDenylist: [/^\/rest\//, /^\/realtime\//],
+        navigateFallbackDenylist: [/\/iphone-widget\.html(?:\?|$)/, /^\/rest\//, /^\/realtime\//],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/image\.tmdb\.org\/.*/i,

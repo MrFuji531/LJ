@@ -13,7 +13,7 @@ Open widgets/ios/LJToday.xcodeproj in Xcode. Set the signing team on both target
 
 The week action returns Monday through Sunday, up to three entries per day and the full daily counts. On Sunday the service preloads next week until 20:30 Melbourne time. WidgetKit queues a timeline entry and Android schedules an inexact alarm. Background power limits may delay the visible change. Existing daily clients can still use the today action.
 
-For iPhone use Settings → LJ Today widget to import LJ Week into Scriptable. The downloadable file contains only the public gateway key. Pair inside Scriptable, never in a URL. Rebuild the import with node widgets/scriptable/package.mjs after changing widgets/scriptable/LJ.js and run node --test tests/scriptable.test.mjs. The Scriptable tests simulate the host APIs. iOS schedules refreshes and may delay the Sunday switch.
+For iPhone use Settings → LJ Today widget to copy the LJ Week code into a new Scriptable script. The standalone iphone-widget.html page offers the same copy action. Neither route requires importing a file. The downloadable file contains only the public gateway key. Pair inside Scriptable, never in a URL. Rebuild the import with node widgets/scriptable/package.mjs after changing widgets/scriptable/LJ.js and run node --test tests/scriptable.test.mjs. The Scriptable tests simulate the host APIs. iOS schedules refreshes and may delay the Sunday switch.
 
 The startup gate checks the server at launch, on foreground, on network recovery and at the scheduled release, with polling as a fallback. A failed check keeps the current tab or offers a retry at launch.
 
