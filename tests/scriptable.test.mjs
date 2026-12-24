@@ -30,7 +30,7 @@ test('import, preview and private key pairing',async()=>{
  assert.equal(file.name,'LJ Week')
  const {keys,links,labels}=await render({mode:'app'})
  assert.equal(keys.size,1)
- assert.equal(links.length,7)
+ assert.deepEqual(links,Array(8).fill('shortcuts://run-shortcut?name=Open%20LJ'))
  assert.ok(labels.includes('+2'))
 })
 test('Sunday Melbourne cutoff and offline preload',async()=>{

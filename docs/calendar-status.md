@@ -16,3 +16,5 @@ The week action returns Monday through Sunday, up to three entries per day and t
 For iPhone use Settings → LJ Today widget to import LJ Week into Scriptable. The downloadable file contains only the public gateway key. Pair inside Scriptable, never in a URL. Rebuild the import with node widgets/scriptable/package.mjs after changing widgets/scriptable/LJ.js and run node --test tests/scriptable.test.mjs. The Scriptable tests simulate the host APIs. iOS schedules refreshes and may delay the Sunday switch.
 
 The startup gate checks the server at launch, on foreground, on network recovery and at the scheduled release, with polling as a fallback. A failed check keeps the current tab or offers a retry at launch.
+
+The signed Open LJ shortcut opens webapp://https://mrfuji531.github.io/LJ/ via Apple's Open URLs action, then finishes with Nothing. The URL scheme is undocumented. Test after iOS upgrades with LJ installed from Safari as a web app. Keep the shortcut name Open LJ. The widget uses shortcuts://run-shortcut?name=Open%20LJ for the card and rows. This opens the saved app without passing any key or date. Android retains date-specific links.

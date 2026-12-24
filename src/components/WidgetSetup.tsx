@@ -38,16 +38,20 @@ export function WidgetSetup() {
       <p>Install LJ Today, pair it once, then add the large weekly widget.</p>
       <a className="btn btn-quiet btn-block" href={import.meta.env.BASE_URL+"LJ-Today.apk"} download>Download LJ Today for Android</a>
     </> : <>
-      <strong>1. Install Scriptable</strong>
+      <strong>1. Open LJ from the widget</strong>
+      <p>Keep LJ on your Home Screen. Download Open LJ, tap the file in Downloads and choose Add Shortcut. Keep the name Open LJ.</p>
+      <a className="btn btn-accent btn-block" href={import.meta.env.BASE_URL+"Open%20LJ.shortcut"} download="Open LJ.shortcut">Download Open LJ</a>
+      <p>Run Open LJ once in Apple Shortcuts. Check it opens your saved LJ app, then return here.</p>
+      <strong>2. Install Scriptable</strong>
       <a className="btn btn-quiet btn-block" href="https://apps.apple.com/au/app/scriptable/id1405459188" target="_blank" rel="noreferrer">Get Scriptable</a>
-      <strong>2. Add LJ Week</strong>
+      <strong>3. Add LJ Week</strong>
       <p>{file ? 'Choose Scriptable in the Share menu and confirm the import. If it’s missing, use the download below.' : 'Download the file, open Files → Downloads and tap LJ-Week.scriptable. Choose Scriptable and confirm the import.'}</p>
       {file && <button className="btn btn-accent btn-block" onClick={async()=>{
         try { await navigator.share({files:[file]}) }
         catch (e) { if ((e as Error).name!=='AbortError') setNote('Use Download LJ Week and open the file in Files.') }
       }}>Share to Scriptable</button>}
       <a className="btn btn-quiet btn-block" href={fileUrl} download="LJ-Week.scriptable">Download LJ Week</a>
-      <strong>3. Connect once</strong>
+      <strong>4. Connect once</strong>
       <p>Create and copy your key here. In Scriptable, run LJ Week, paste the key and tap Connect. You’ll see a preview.</p>
     </>}
     {!key && <button disabled={busy} className="btn btn-quiet btn-block" onClick={()=>void change('pair')}>Create widget key</button>}
@@ -55,8 +59,8 @@ export function WidgetSetup() {
       <button className="btn btn-accent btn-block" onClick={async()=>{try{await navigator.clipboard.writeText(key);setNote('Copied. Paste when prompted.')}catch{setNote('Select the key and copy it manually.')}}}>Copy private key</button></>}
     <p role="status">{note}</p>
     {!android && <>
-      <strong>4. Add to your Home Screen</strong>
-      <p>Hold an empty spot, tap Edit → Add Widget and find Scriptable. Add the large square. Hold the widget, tap Edit Widget and choose LJ Week under Script.</p>
+      <strong>5. Add to your Home Screen</strong>
+      <p>Hold an empty spot, tap Edit → Add Widget and find Scriptable. Add the large square. Hold the widget, tap Edit Widget and choose LJ Week under Script. Tapping the widget opens LJ through Shortcuts.</p>
     </>}
     <p>Next week starts Sunday at 8:30 pm Melbourne time. Your phone controls when the widget refreshes.</p>
     <button disabled={busy} className="btn btn-quiet btn-block" onClick={()=>void change('revoke')}>Remove widget access</button>

@@ -1,5 +1,5 @@
 // LJ weekly home screen widget. The import contains no personal key.
-const home = "https://mrfuji531.github.io/LJ/"
+const openLJ = "shortcuts://run-shortcut?name=Open%20LJ"
 const store = "lj.week.key.v1"
 const files = FileManager.local()
 const cache = files.joinPath(files.cacheDirectory(), "lj-week-v1.json")
@@ -67,6 +67,7 @@ function render(data, offline) {
   if (cutoff > now && cutoff < widget.refreshAfterDate.getTime()) widget.refreshAfterDate = new Date(cutoff)
   const parts = new Intl.DateTimeFormat("en-AU", {timeZone:"Australia/Melbourne",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(now))
   const today = ["year","month","day"].map(k => parts.find(p => p.type === k).value).join("-")
+  widget.url = openLJ
   header((offline ? "Offline · " : "") + week.label)
   const screen = Device.screenSize()
   const width = Math.min(screen.width, screen.height)
@@ -82,7 +83,7 @@ function render(data, offline) {
   week.days.forEach((day, i) => {
     widget.addSpacer()
     const row = widget.addStack()
-    row.url = home + "?ljDay=" + day.iso
+    row.url = openLJ
     row.centerAlignContent()
     row.setPadding(4, 5, 4, 5)
     if (day.iso === today) { row.backgroundColor = new Color("#342029"); row.cornerRadius = 9 }
