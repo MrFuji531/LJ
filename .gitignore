@@ -5,3 +5,6 @@ dist
 .DS_Store
 supabase/.temp/
 widgets/android/*.apk*
+firebase-debug*.log
+widgets/android/.gradle
+widgets/android/build

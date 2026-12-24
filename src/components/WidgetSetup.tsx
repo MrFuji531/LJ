@@ -12,7 +12,7 @@ export function WidgetSetup() {
     if (android) return
     const abort = new AbortController()
     setFailed(false)
-    void fetch(import.meta.env.BASE_URL+'LJ-Week.scriptable?v=day2', {signal:abort.signal}).then(async res => {
+    void fetch(import.meta.env.BASE_URL+'LJ-Week.scriptable?v=refresh3', {signal:abort.signal}).then(async res => {
       if (!res.ok) throw Error()
       const data = await res.json()
       if (data.name !== 'LJ Week' || !data.script?.includes('Script.complete()')) throw Error()
@@ -38,8 +38,8 @@ export function WidgetSetup() {
     <summary style={{padding:'14px 0',cursor:'pointer'}}>LJ Today widget</summary>
     <div className="widget-guide">
     {android ? <>
-      <p>Install LJ Today, pair it once, then add the large weekly widget.</p>
-      <a className="btn btn-quiet btn-block" href={import.meta.env.BASE_URL+"LJ-Today.apk"} download>Download LJ Today for Android</a>
+      <p>Install the update over LJ Today to keep your pairing. Open it once and tap Pair or refresh. Android receives a refresh signal when either of you changes an event. Tap ↻ to refresh manually.</p>
+      <a className="btn btn-quiet btn-block" href={import.meta.env.BASE_URL+"LJ-Today.apk?v=2.2"} download>Download LJ Today 2.2 for Android</a>
     </> : <>
       <strong>1. Open LJ from the widget</strong>
       <p>Keep LJ on your Home Screen. Download the ZIP. In Files → Downloads, tap Open-LJ-v2.zip to unpack it. Tap Open LJ.shortcut, then Add Shortcut. If asked, choose Replace to update Open LJ.</p>
@@ -48,7 +48,7 @@ export function WidgetSetup() {
       <strong>2. Install Scriptable</strong>
       <a className="btn btn-quiet btn-block" href="https://apps.apple.com/au/app/scriptable/id1405459188" target="_blank" rel="noreferrer">Get Scriptable</a>
       <strong>3. Add LJ Week</strong>
-      <p>Copy the code, then open Scriptable. Hold the blank editor and tap Paste. Tap the title, name it LJ Week and tap Done. If you don’t see the editor, tap + in Scriptable.</p>
+      <p>Already paired? Replace the code in your existing LJ Week script, save and run it once to add ↻. For a new widget, copy the code, then open Scriptable. Hold the blank editor and tap Paste. Tap the title, name it LJ Week and tap Done. If you don’t see the editor, tap + in Scriptable.</p>
       {failed ? <button className="btn btn-quiet btn-block" onClick={()=>setAttempt(n=>n+1)}>Retry loading widget</button> :
         <button className="btn btn-accent btn-block" disabled={!code} onClick={async()=>{
           try {

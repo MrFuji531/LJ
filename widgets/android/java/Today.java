@@ -15,7 +15,9 @@ public class Today extends AppWidgetProvider {
     static String key(Context c){return c.getSharedPreferences("lj",0).getString("key","");}
     static int[] ids(Context c){return AppWidgetManager.getInstance(c).getAppWidgetIds(new ComponentName(c,Today.class));}
     @Override public void onReceive(Context c,Intent intent){
-        if("app.lj.ROLLOVER".equals(intent.getAction()) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())){
+        if("app.lj.REFRESH".equals(intent.getAction())){
+            onUpdate(c,AppWidgetManager.getInstance(c),ids(c));
+        }else if("app.lj.ROLLOVER".equals(intent.getAction()) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())){
             render(c,cached(c),"Couldn’t refresh");
             onUpdate(c,AppWidgetManager.getInstance(c),ids(c));
         } else super.onReceive(c,intent);
@@ -24,19 +26,33 @@ public class Today extends AppWidgetProvider {
         render(c,cached(c),"Pair LJ Today");
     }
     @Override public void onUpdate(Context c, AppWidgetManager m,int[] ids){
+        register(c);
         PendingResult result=goAsync();
         queue.execute(()->{try{refresh(c,key(c));}finally{result.finish();}});
     }
-    static JSONObject load(String key) throws Exception {
-        HttpURLConnection h=(HttpURLConnection)new URL(Config.URL).openConnection();
+    static void register(Context c){
+        if(key(c).isEmpty())return;
+        com.google.firebase.messaging.FirebaseMessaging.getInstance().getToken().addOnSuccessListener(token->{
+            android.content.SharedPreferences prefs=c.getSharedPreferences("lj",0);
+            if(!token.equals(prefs.getString("push",""))){
+                prefs.edit().putString("push",token).apply();
+                RefreshService.request(c);
+            }
+        });
+    }
+    static JSONObject load(Context c,String key) throws Exception {
+        HttpURLConnection h=(HttpURLConnection)new URL(BuildConfig.URL).openConnection();
         try {
             h.setInstanceFollowRedirects(false);
             h.setConnectTimeout(3000);h.setReadTimeout(5000);
             h.setRequestMethod("POST");h.setDoOutput(true);
-            h.setRequestProperty("Authorization","Bearer "+Config.ANON);
+            h.setRequestProperty("Authorization","Bearer "+BuildConfig.ANON);
             h.setRequestProperty("Content-Type","application/json");
             try(OutputStream stream=h.getOutputStream()){
-                stream.write(new JSONObject().put("action","week").put("key",key).toString().getBytes("UTF-8"));
+                JSONObject request=new JSONObject().put("action","week").put("key",key);
+                String push=c.getSharedPreferences("lj",0).getString("push","");
+                if(!push.isEmpty())request.put("push",push);
+                stream.write(request.toString().getBytes("UTF-8"));
             }
             if(h.getResponseCode()==403) throw new SecurityException();
             try(BufferedReader r=new BufferedReader(new InputStreamReader(h.getInputStream(),"UTF-8"))){
@@ -48,13 +64,14 @@ public class Today extends AppWidgetProvider {
         try{return new JSONObject(c.getSharedPreferences("lj",0).getString("forecast",""));}
         catch(Exception e){return null;}
     }
-    static String refresh(Context c,String key){
+    static synchronized String refresh(Context c,String key){
         JSONObject data=null;
         String note="Pair LJ Today";
         android.content.SharedPreferences prefs=c.getSharedPreferences("lj",0);
         if(!key.isEmpty())try{
-            data=load(key);
+            data=load(c,key);
             prefs.edit().putString("key",key).putString("forecast",data.toString()).apply();
+            register(c);
         }catch(SecurityException e){
             if(key.equals(key(c)))prefs.edit().remove("forecast").apply();
             note="Check widget key";
@@ -85,6 +102,9 @@ public class Today extends AppWidgetProvider {
         for(int id:ids(c)){
             RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.today);
             v.removeAllViews(R.id.days);
+            Intent refresh=new Intent(c,Today.class).setAction("app.lj.REFRESH");
+            v.setOnClickPendingIntent(R.id.refresh,PendingIntent.getBroadcast(c,2,refresh,PendingIntent.FLAG_IMMUTABLE));
+            if("Couldn’t refresh".equals(note))v.setTextViewText(R.id.refresh,"! ↻");
             v.setOnClickPendingIntent(R.id.card,tap(c,week==null?null:today));
             if(week==null){v.setTextViewText(R.id.note,note);}
             else{

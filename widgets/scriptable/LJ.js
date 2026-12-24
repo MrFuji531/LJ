@@ -6,7 +6,7 @@ const cache = files.joinPath(files.cacheDirectory(), "lj-week-v1.json")
 const widget = new ListWidget()
 widget.backgroundColor = new Color("#150F13")
 widget.setPadding(12, 12, 12, 12)
-widget.refreshAfterDate = new Date(Date.now() + 15 * 60000)
+widget.refreshAfterDate = new Date(Date.now() + 5 * 60000)
 function clearCache() {
   if (files.fileExists(cache)) files.remove(cache)
 }
@@ -25,6 +25,7 @@ function header(label) {
   text(row, "Our Calendar", 15, null, true)
   row.addSpacer()
   text(row, label, 12, "#CAB9B4")
+  if (typeof row.addRefreshButton === "function") { row.addSpacer(5); row.addRefreshButton("↻") }
   widget.addSpacer(6)
 }
 function message(value) {

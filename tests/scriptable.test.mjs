@@ -11,6 +11,7 @@ async function render({mode='widget',tap='',at='2026-12-27T09:29:59Z',offline=fa
  cache.set('file',JSON.stringify(response))
  class Stack{
   set url(value){links.push(value)}
+  addRefreshButton(title){labels.push(title)}
   addStack(){return new Stack()}
   addText(t){labels.push(t);return {}}
   centerAlignContent(){} addSpacer(){} setPadding(){} layoutVertically(){} presentLarge(){}
@@ -34,6 +35,7 @@ test('import, preview and private key pairing',async()=>{
  assert.equal(links[0],'shortcuts://run-shortcut?name=Open%20LJ')
  assert.deepEqual(links.slice(1),Array.from({length:7},(_,i)=>'scriptable:///run/LJ%20Week?ljDay=2026-12-'+(21+i)))
  assert.ok(labels.includes('+2'))
+ assert.ok(labels.includes('↻'))
 })
 test('Sunday Melbourne cutoff and offline preload',async()=>{
  const before=await render()

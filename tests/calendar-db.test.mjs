@@ -31,6 +31,15 @@ test('calendar database permissions, release gate and atomic writes', async t =>
     await db.exec('reset role;set role anon')
     await assert.rejects(arrival(),/permission denied/)
   })
+  await db.exec(`reset role;
+    create schema net;
+    create table public.lj_cal_worker(secret uuid default gen_random_uuid());
+    insert into public.lj_cal_worker default values;
+    create table public.widget_requests(payload jsonb);
+    create function net.http_post(url text,body jsonb,headers jsonb,timeout_milliseconds integer)
+      returns void language sql as $$ insert into public.widget_requests values(body) $$;`)
+  await db.exec(await readFile(new URL('../supabase/migrations/0016_widget_refresh.sql',import.meta.url),'utf8'))
+  await db.exec("update lj_today_keys set android_token='fixture' where person='james'")
   await t.test('James preview, Lee hidden, other users excluded',async()=>{
     await as(james); assert.deepEqual(await access(),{available:true,released:false})
     await as(lee); assert.deepEqual(await access(),{available:false,released:false}); await assert.rejects(save(),/unavailable/)
@@ -75,6 +84,12 @@ test('calendar database permissions, release gate and atomic writes', async t =>
     await del(5,'2027-01-01T19:00:00');await del(6)
     assert.equal((await db.query('select * from public.lj_calendar_events')).rows.length,0)
     assert.equal((await db.query('select * from public.lj_calendar_exceptions')).rows.length,0)
+  })
+  await t.test('one content-free signal per committed change including repeats and deletes',async()=>{
+    await db.exec('reset role')
+    const requests=(await db.query('select payload from widget_requests')).rows
+    assert.equal(requests.length,7)
+    for(const row of requests)assert.deepEqual(row.payload,{action:'refreshWidgets'})
   })
   await db.close()
 })

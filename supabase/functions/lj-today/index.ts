@@ -1,3 +1,4 @@
+import {notify} from './push.ts'
 import { weekly } from './week.ts'
 import { createClient } from 'npm:@supabase/supabase-js@2.112.2'
 import { local, occurrences, today, wall } from '../../../src/lib/calendar/model.ts'
@@ -23,14 +24,34 @@ Deno.serve(async req=>{
   if(req.method==='OPTIONS') return new Response(null,{headers})
   if(req.method!=='POST') return send({},405)
   try {
-    const {action,key,selectedDay}=await req.json()
+    const {action,key,selectedDay,push}=await req.json()
     const keys=()=>db.from('lj_today_keys')
+    if(action==='refreshWidgets'){
+      const secret=req.headers.get('x-calendar-worker')
+      if(!secret) return send({},403)
+      const worker=await db.from('lj_cal_worker').select('secret').single()
+      if(worker.data?.secret!==secret) return send({},403)
+      const {data,error}=await keys().select('person,android_token').not('android_token','is',null)
+      if(error) throw error
+      const gate=await db.from('lj_calendar_release').select('*').single()
+      const live=gate.data?.enabled && Date.parse(gate.data.release_at)<=Date.now()
+      await Promise.all(data.filter(row=>row.person==='james'||live).map(async row=>{
+        if(await notify(row.android_token)==='gone'){
+          await keys().update({android_token:null}).eq('person',row.person).eq('android_token',row.android_token)
+        }
+      }))
+      return send({ok:true})
+    }
     let person:string | undefined
     if(action==='today'||action==='week'||action==='selectDay'){
       if(typeof key!=='string'||key.length!==36) return send({},403)
-      const {data,error}=await keys().select('person').eq('digest',await digest(key)).maybeSingle()
+      const {data,error}=await keys().select('person,android_token').eq('digest',await digest(key)).maybeSingle()
       if(error) throw error
       person=data?.person
+      if(person && action==='week' && typeof push==='string' && /^[A-Za-z0-9_:-]{40,512}$/.test(push) && data?.android_token!==push){
+        const {error}=await keys().update({android_token:push}).eq('digest',await digest(key))
+        if(error) throw error
+      }
     } else {
       const {data:{user}}=await db.auth.getUser((req.headers.get('Authorization')||'').replace(/^Bearer /,''))
       if(user?.email==='james@lj.app') person='james'
@@ -53,7 +74,7 @@ Deno.serve(async req=>{
     }
     if(action==='pair'){
       const secret=crypto.randomUUID()
-      const {error}=await keys().upsert({person,digest:await digest(secret),selected_day:null,selected_until:null})
+      const {error}=await keys().upsert({person,digest:await digest(secret),android_token:null,selected_day:null,selected_until:null})
       if(error) throw error
       return send({key:secret})
     }

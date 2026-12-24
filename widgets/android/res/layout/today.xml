@@ -5,6 +5,7 @@
   <TextView android:text="LJ" android:fontFamily="serif" android:textColor="#E8446B" android:textSize="21sp" android:textStyle="bold" android:layout_width="34dp" android:layout_height="wrap_content"/>
   <TextView android:text="Our Calendar" android:textColor="#F4EBE6" android:textStyle="bold" android:textSize="14sp" android:maxLines="1" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"/>
   <TextView android:id="@+id/date" android:textSize="12sp" android:textColor="#CAB9B4" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+  <TextView android:id="@+id/refresh" android:text="↻" android:contentDescription="Refresh calendar" android:textSize="21sp" android:textColor="#B28AFF" android:layout_width="37dp" android:layout_height="match_parent" android:gravity="center"/>
  </LinearLayout>
  <TextView android:id="@+id/note" android:text="Pair LJ Today" android:textColor="#CAB9B4" android:layout_width="match_parent" android:layout_height="wrap_content"/>
  <LinearLayout android:id="@+id/days" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>

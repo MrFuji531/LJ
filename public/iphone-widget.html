@@ -19,6 +19,7 @@ button{background:#c2a0ff;color:#150f13}button:disabled{opacity:.6}textarea{widt
 <p role="status" id="status"></p>
 <textarea hidden id="source" aria-label="Widget code" readonly rows="4"></textarea>
 <h2>2. Paste into Scriptable</h2>
+<p><b>Updating an existing widget?</b> In Scriptable, tap … on LJ Week, select all the old code and paste. Save and run it once. Keep the same key and widget. Tap ↻ to refresh directly on supported iPhones. You can skip the remaining steps.</p>
 <p>Open a new script, press and hold the blank editor, then tap <b>Paste</b>. Tap the title and name it <b>LJ Week</b>. Tap <b>Done</b> to save.</p>
 <a href="scriptable:///add">Open Scriptable</a>
 <p>If the editor doesn’t open, tap <b>+</b> in Scriptable.</p>
@@ -30,7 +31,7 @@ button{background:#c2a0ff;color:#150f13}button:disabled{opacity:.6}textarea{widt
 <a href="./Open-LJ-v2.zip" download>Download updated Open LJ</a>
 <script>
 const copy=document.getElementById('copy'), source=document.getElementById('source'), note=document.getElementById('status')
-fetch('./LJ-Week.scriptable?v=day2').then(r=>r.json()).then(data=>{
+fetch('./LJ-Week.scriptable?v=refresh3').then(r=>r.json()).then(data=>{
   if(data.name!=='LJ Week'||!data.script.includes('Script.complete()'))throw Error()
   source.value=data.script
   copy.textContent='Copy widget code'

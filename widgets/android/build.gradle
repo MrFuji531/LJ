@@ -1,0 +1,38 @@
+buildscript {
+    repositories { google(); mavenCentral() }
+    dependencies { classpath 'com.android.tools.build:gradle:8.9.2' }
+}
+apply plugin: 'com.android.application'
+repositories { google(); mavenCentral() }
+def config = new groovy.json.JsonSlurper().parse(file('firebase.local'))
+def client = config.client.find { it.client_info.android_client_info.package_name == 'app.lj.today' }
+def env = new Properties()
+file('../../.env.production').withInputStream { env.load(it) }
+android {
+    namespace 'app.lj.today'
+    compileSdk 35
+    buildFeatures { buildConfig true; resValues true }
+    defaultConfig {
+        applicationId 'app.lj.today'
+        minSdk 26
+        targetSdk 35
+        versionCode 4
+        versionName '2.2'
+        resValue 'string','google_app_id',client.client_info.mobilesdk_app_id
+        resValue 'string','google_api_key',client.api_key[0].current_key
+        resValue 'string','gcm_defaultSenderId',config.project_info.project_number
+        resValue 'string','project_id',config.project_info.project_id
+        buildConfigField 'String','URL','"'+env.VITE_SUPABASE_URL+'/functions/v1/lj-today"'
+        buildConfigField 'String','ANON','"'+env.VITE_SUPABASE_ANON_KEY+'"'
+    }
+    sourceSets.main {
+        manifest.srcFile 'AndroidManifest.xml'
+        java.srcDirs = ['java']
+        java.include '*.java'
+        res.srcDirs = ['res']
+    }
+}
+dependencies {
+    implementation 'com.google.firebase:firebase-messaging:24.1.1'
+    implementation 'androidx.work:work-runtime:2.8.0'
+}

@@ -5,6 +5,7 @@ import android.os.Bundle;
 public class Setup extends Activity {
     public void onCreate(Bundle state){
         super.onCreate(state);
+        Today.register(this);
         getWindow().addFlags(8192);
         LinearLayout page=new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);page.setPadding(56,160,56,56);page.setBackgroundColor(0xff140e11);

@@ -1,10 +1,14 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.lj.today" android:versionCode="3" android:versionName="2.1">
-<uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+<manifest xmlns:tools="http://schemas.android.com/tools" xmlns:android="http://schemas.android.com/apk/res/android">
 <uses-permission android:name="android.permission.INTERNET"/>
+<uses-permission android:name="android.permission.WAKE_LOCK"/>
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS" tools:node="remove"/>
 <queries>
  <intent><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="https" android:host="mrfuji531.github.io"/></intent>
 </queries>
 <application android:allowBackup="false" android:usesCleartextTraffic="false" android:label="LJ Today" android:icon="@drawable/icon" android:theme="@android:style/Theme.Material.NoActionBar">
+<service android:name=".RefreshService" android:exported="false">
+<intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT"/></intent-filter>
+</service>
 <activity android:name=".OpenCalendar" android:exported="false" android:noHistory="true" android:excludeFromRecents="true" android:theme="@android:style/Theme.NoDisplay"/>
 <activity android:name=".Setup" android:exported="true">
 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
