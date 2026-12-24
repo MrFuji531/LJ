@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import './App.css'
 
 import { ToastHost, ConfirmHost } from './components/ui'
@@ -17,12 +17,13 @@ import { PerformancesTab } from './tabs/Performances'
 import { TodoTab } from './tabs/Todo'
 
 import { useSession, profileOf } from './lib/session'
-import { syncClock } from './lib/clock'
+import { serverNow, syncClock } from './lib/clock'
 import { flushOutbox } from './lib/collection'
 import { syncSharedKey } from './lib/tmdb'
 
 import { calendarAccess } from './lib/calendar/api'
-const CalendarTab = lazy(() => import('./tabs/Calendar').then(m => ({ default: m.CalendarTab })))
+import { CalendarTab } from './tabs/Calendar'
+import { RELEASE_AT } from './lib/calendar/model'
 
 const LS_TAB = 'lj.tab'
 
@@ -36,6 +37,8 @@ export function App() {
   const [tab, setTab] = useState<TabId>(initialTab)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [calendarState, setCalendarState] = useState({ available: false, released: false, who: '' })
+  const [retry, setRetry] = useState(0)
+  const [unreachable, setUnreachable] = useState(false)
   const landed = useRef('')
   const whoKey = 'who' in session.state ? session.state.who : ''
   const calendarAvailable = calendarState.available && calendarState.who === whoKey && session.state.kind === 'ready'
@@ -44,13 +47,27 @@ export function App() {
   useEffect(() => {
     if (session.state.kind !== 'ready') {
       landed.current = ''
+      setUnreachable(false)
       setCalendarState({ available: false, released: false, who: '' })
       return
     }
-    let active = true
+    let active = true, sequence = 0
+    let midnight: number | undefined
     const check = async () => {
+      const id = ++sequence
       const access = await calendarAccess(5000)
-      if (!active) return
+      if (!active || id !== sequence) return
+      if (!access) {
+        // A timeout is not a denial. Keep the last authorised screen in place.
+        setUnreachable(true)
+        return
+      }
+      setUnreachable(false)
+      window.clearTimeout(midnight)
+      const delay = Date.parse(RELEASE_AT) - serverNow()
+      if (!access.available && whoKey === 'lee' && delay > 0 && delay < 2147483000) {
+        midnight = window.setTimeout(check, delay + 50)
+      }
       setCalendarState({ ...access, who: whoKey })
       // The server allows James now and Lee when the scheduled release begins.
       if (access.available && landed.current !== whoKey) {
@@ -60,9 +77,10 @@ export function App() {
     }
     void check()
     const timer = window.setInterval(() => { if (!document.hidden) void check() }, 15000)
+    window.addEventListener('online', check)
     document.addEventListener('visibilitychange', check)
-    return () => { active = false; clearInterval(timer); document.removeEventListener('visibilitychange', check) }
-  }, [session.state.kind, whoKey])
+    return () => { active = false; window.clearTimeout(midnight); window.removeEventListener('online',check); clearInterval(timer); document.removeEventListener('visibilitychange', check) }
+  }, [session.state.kind, whoKey, retry])
 
   const changeTab = useCallback((next: TabId) => {
     setTab(next)
@@ -87,7 +105,14 @@ export function App() {
   if (session.state.kind === 'booting' || (session.state.kind === 'ready' && calendarState.who !== whoKey)) {
     return (
       <div className="splash">
-        <Logo size={62} animate />
+        <div style={{textAlign:'center'}}>
+          <Logo size={62} animate />
+          {unreachable && session.state.kind==='ready' && <>
+            <p>Couldn’t reach LJ. Check your connection.</p>
+            <button className="btn btn-quiet" onClick={()=>{setUnreachable(false); setRetry(n=>n+1)}}>Try again</button>
+            <button className="btn btn-quiet" onClick={()=>{landed.current=whoKey; setCalendarState({available:false,released:false,who:whoKey})}}>Continue offline</button>
+          </>}
+        </div>
       </div>
     )
   }
@@ -115,7 +140,7 @@ export function App() {
           />
 
           <main className="main" key={`${visibleTab}-${whoKey}`}>
-            {visibleTab === 'calendar' && <Suspense fallback={<p>Loading calendar…</p>}><CalendarTab me={me} /></Suspense>}
+            {visibleTab === 'calendar' && <CalendarTab me={me} />}
             {visibleTab === 'positions' && <PositionsTab me={me} />}
             {visibleTab === 'cuisines' && <CuisinesTab me={me} />}
             {visibleTab === 'movies' && <TitlesTab kind="movie" me={me} />}

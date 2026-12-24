@@ -1,7 +1,22 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { sb } from '../lib/supabase'
 
 export function WidgetSetup() {
+  const android = /Android/i.test(navigator.userAgent)
+  const fileUrl = import.meta.env.BASE_URL + 'LJ-Week.scriptable'
+  const [file, setFile] = useState<File | null>(null)
+  useEffect(() => {
+    if (android || !navigator.canShare) return
+    const abort = new AbortController()
+    void fetch(fileUrl, {signal:abort.signal}).then(async res => {
+      if (!res.ok) return
+      const source = await res.text()
+      if (JSON.parse(source).name !== 'LJ Week') return
+      const f = new File([source], 'LJ-Week.scriptable', {type:'application/octet-stream'})
+      if (navigator.canShare({files:[f]})) setFile(f)
+    }).catch(()=>{})
+    return () => abort.abort()
+  },[fileUrl,android])
   const [key, setKey] = useState('')
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
@@ -12,18 +27,39 @@ export function WidgetSetup() {
       const { data, error } = await sb()!.functions.invoke('lj-today', { body: { action } })
       if (error || !data) throw error
       setKey(data.key || '')
-      setNote(data.key ? 'Paste this private key into LJ Today on your phone. Anyone with the key can see your weekly plans.' : 'Widget access removed.')
+      setNote(data.key ? 'Keep this key private. Anyone with it can see your weekly plans.' : 'Widget access removed.')
     } catch { setNote('Couldn’t update widget access. Try again.') }
     finally { setBusy(false) }
   }
   return <details className="set-block" onToggle={e=>{if(!e.currentTarget.open){setKey('');setNote('')}}}>
     <summary style={{padding:'14px 0',cursor:'pointer'}}>LJ Today widget</summary>
-    <p>Install the LJ Today companion, pair it once, then add the large weekly widget. Next week starts at 8:30 pm Sunday, Melbourne time.</p>
-    {/Android/i.test(navigator.userAgent) && <a className="btn btn-quiet btn-block" href={import.meta.env.BASE_URL+"LJ-Today.apk"} download>Download LJ Today for Android</a>}
+    <div className="widget-guide">
+    {android ? <>
+      <p>Install LJ Today, pair it once, then add the large weekly widget.</p>
+      <a className="btn btn-quiet btn-block" href={import.meta.env.BASE_URL+"LJ-Today.apk"} download>Download LJ Today for Android</a>
+    </> : <>
+      <strong>1. Install Scriptable</strong>
+      <a className="btn btn-quiet btn-block" href="https://apps.apple.com/au/app/scriptable/id1405459188" target="_blank" rel="noreferrer">Get Scriptable</a>
+      <strong>2. Add LJ Week</strong>
+      <p>{file ? 'Choose Scriptable in the Share menu and confirm the import. If it’s missing, use the download below.' : 'Download the file, open Files → Downloads and tap LJ-Week.scriptable. Choose Scriptable and confirm the import.'}</p>
+      {file && <button className="btn btn-accent btn-block" onClick={async()=>{
+        try { await navigator.share({files:[file]}) }
+        catch (e) { if ((e as Error).name!=='AbortError') setNote('Use Download LJ Week and open the file in Files.') }
+      }}>Share to Scriptable</button>}
+      <a className="btn btn-quiet btn-block" href={fileUrl} download="LJ-Week.scriptable">Download LJ Week</a>
+      <strong>3. Connect once</strong>
+      <p>Create and copy your key here. In Scriptable, run LJ Week, paste the key and tap Connect. You’ll see a preview.</p>
+    </>}
+    {!key && <button disabled={busy} className="btn btn-quiet btn-block" onClick={()=>void change('pair')}>Create widget key</button>}
     {key && <><input aria-label="Private widget key" readOnly value={key} onFocus={e=>e.target.select()} style={{width:'100%',userSelect:'text'}}/>
-      <button className="btn btn-accent btn-block" onClick={async()=>{try{await navigator.clipboard.writeText(key);setNote('Copied. Paste into LJ Today.')}catch{setNote('Select the key and copy it manually.')}}}>Copy private key</button></>}
+      <button className="btn btn-accent btn-block" onClick={async()=>{try{await navigator.clipboard.writeText(key);setNote('Copied. Paste when prompted.')}catch{setNote('Select the key and copy it manually.')}}}>Copy private key</button></>}
     <p role="status">{note}</p>
-    <button disabled={busy} className="btn btn-quiet btn-block" onClick={()=>void change('pair')}>Create widget key</button>
+    {!android && <>
+      <strong>4. Add to your Home Screen</strong>
+      <p>Hold an empty spot, tap Edit → Add Widget and find Scriptable. Add the large square. Hold the widget, tap Edit Widget and choose LJ Week under Script.</p>
+    </>}
+    <p>Next week starts Sunday at 8:30 pm Melbourne time. Your phone controls when the widget refreshes.</p>
     <button disabled={busy} className="btn btn-quiet btn-block" onClick={()=>void change('revoke')}>Remove widget access</button>
+    </div>
   </details>
 }

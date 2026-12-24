@@ -57,3 +57,8 @@
   color: var(--text-4);
   opacity: 0.7;
 }
+
+.widget-guide { display: grid; gap: 10px; font-size: 14px; line-height: 1.45; }
+.widget-guide p { color: var(--text-2); margin: 0; }
+.widget-guide strong { margin-top: 8px; }
+.widget-guide input { min-width: 0; padding: 10px; color: var(--text); background: var(--ink-inset); }

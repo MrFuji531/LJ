@@ -2,14 +2,14 @@ import { sb } from '../supabase'
 import type { CalendarEvent, EventFields, Exception, Repeat } from './model'
 
 function client() { const c = sb(); if (!c) throw new Error('Sign in to use Our Calendar.'); return c }
-export async function calendarAccess(timeout = 5000): Promise<{ available: boolean; released: boolean }> {
+export async function calendarAccess(timeout = 5000): Promise<{ available: boolean; released: boolean } | null> {
   try {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), timeout)
     const { data, error } = await Promise.resolve(client().rpc('lj_calendar_access').abortSignal(controller.signal)).finally(() => clearTimeout(timer))
     if (!error && data) return data
   } catch { /* Unavailable access checks must keep the calendar hidden. */ }
-  return { available: false, released: false }
+  return null
 }
 export async function readCalendar() {
   async function readAll<T>(table: string, keys: string[]): Promise<T[]> {
