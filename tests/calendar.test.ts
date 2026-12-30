@@ -58,3 +58,27 @@ test('Google series start at import cutoff, exclude changed slots and carry atte
  assert.deepEqual(rows.map(r=>r.start_local),['2027-01-01T19:00:00','2027-01-15T19:00:00'])
  assert.equal(rows[0].event.together,true)
 })
+
+test('alternating Google fortnights stay anchored when a Thursday was skipped', () => {
+  const series = (day: string, extra: string[]) => event({
+    id: day, google: true,
+    start_local: day+'T17:00:00', end_local: day+'T19:00:00',
+    repeat: {frequency:'none', count:null, until:null, zone:'Australia/Melbourne',
+      from:'2026-12-31', rules:[...extra, 'RRULE:FREQ=WEEKLY;INTERVAL=2']},
+  })
+  const events = [series('2026-10-14', []), series('2026-10-22', [
+    'EXDATE;TZID=Australia/Melbourne:20261217T170000',
+    'EXDATE:20270128T060000Z',
+  ])]
+  assert.deepEqual(occurrences(events, [], '2026-12-01','2027-02-12').map(x=>x.start_local), [
+    '2026-12-31T17:00:00','2027-01-06T17:00:00','2027-01-14T17:00:00',
+    '2027-01-20T17:00:00','2027-02-03T17:00:00','2027-02-11T17:00:00',
+  ])
+})
+
+test('all-day Google exclusions and additions preserve the series anchor',()=>{
+ const e=event({google:true,all_day:true,start_local:'2027-01-01T00:00:00',end_local:'2027-01-02T00:00:00',
+  repeat:{frequency:'none',until:null,count:null,from:'2027-01-01',rules:[
+   'RRULE:FREQ=WEEKLY;COUNT=3','EXDATE;VALUE=DATE:20270108','RDATE;VALUE=DATE:20270109']}})
+ assert.deepEqual(occurrences([e],[],'2027-01-01','2027-02-01').map(x=>x.start_local.slice(0,10)),['2027-01-01','2027-01-09','2027-01-15'])
+})

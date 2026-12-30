@@ -55,9 +55,21 @@ export function occurrences(events: CalendarEvent[], exceptions: Exception[], fr
       const floating=(d:DateTime)=>wall(stamp(d.setZone(tz)))
       const base=event.all_day?start:floating(local(event.start_local))
       try{
-        const lines=event.repeat.rules.map(line=>line.replace(/;TZID=[^:]+:/,':').replace(/UNTIL=(\d{8}T\d{6}Z)/,(_,iso)=>'UNTIL='+floating(local(iso)).toFormat("yyyyMMdd'T'HHmmss")))
+        // rrulestr reads the dtstart option only for a single rule. Sets with
+        // EXDATE/RDATE need an explicit DTSTART or they default to the current clock.
+        const compact = (d:DateTime) => d.toFormat("yyyyMMdd'T'HHmmss")
+        const lines = event.repeat.rules.map(line => {
+          const dates = /^(EXDATE|RDATE)([^:]*):(.+)$/i.exec(line)
+          if (!dates) return line.replace(/UNTIL=(\d{8}T\d{6}Z)/, (_, iso) => 'UNTIL='+compact(floating(local(iso))))
+          const zone = /;TZID=([^;]+)/i.exec(dates[2])?.[1] ?? tz
+          const values = dates[3].split(',').map(iso => {
+            if (/^\d{8}$/.test(iso)) return iso
+            return compact(floating(DateTime.fromISO(iso,{zone})))
+          })
+          return dates[1]+':'+values.join(',')
+        })
         if(lines.some(l=>/FREQ=(SECONDLY|MINUTELY)/.test(l)))continue
-        const rule=rrule.rrulestr(lines.join('\n'),{dtstart:base.toJSDate()})
+        const rule=rrule.rrulestr(['DTSTART:'+compact(base), ...lines].join('\n'))
         starts=rule.between(low.minus({milliseconds:duration,days:2}).toJSDate(),high.plus({days:2}).toJSDate(),true)
           .map(date=>event.all_day?date:wall(stamp(DateTime.fromISO(stamp(DateTime.fromJSDate(date,{zone:'UTC'})),{zone:tz}).setZone(ZONE))).toJSDate())
           .filter(date=>date.toISOString().slice(0,10)>=r.from!&&!r.excluded?.includes(date.toISOString().slice(0,19)))
