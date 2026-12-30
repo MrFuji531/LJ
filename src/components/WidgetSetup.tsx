@@ -12,7 +12,7 @@ export function WidgetSetup() {
     if (android) return
     const abort = new AbortController()
     setFailed(false)
-    void fetch(import.meta.env.BASE_URL+'LJ-Week.scriptable?v=align4', {signal:abort.signal}).then(async res => {
+    void fetch(import.meta.env.BASE_URL+'LJ-Week.scriptable?v=together5', {signal:abort.signal}).then(async res => {
       if (!res.ok) throw Error()
       const data = await res.json()
       if (data.name !== 'LJ Week' || !data.script?.includes('Script.complete()')) throw Error()
@@ -39,7 +39,7 @@ export function WidgetSetup() {
     <div className="widget-guide">
     {android ? <>
       <p>Install the update over LJ Today to keep your pairing. Open it once and tap Pair or refresh. Android receives a refresh signal when either of you changes an event. Tap ↻ to refresh manually.</p>
-      <a className="btn btn-quiet btn-block" href={import.meta.env.BASE_URL+"LJ-Today.apk?v=2.2"} download>Download LJ Today 2.2 for Android</a>
+      <a className="btn btn-quiet btn-block" href={import.meta.env.BASE_URL+"LJ-Today.apk?v=2.3"} download>Download LJ Today 2.3 for Android</a>
     </> : <>
       <strong>1. Open LJ from the widget</strong>
       <p>Keep LJ on your Home Screen. Download the ZIP. In Files → Downloads, tap Open-LJ-v2.zip to unpack it. Tap Open LJ.shortcut, then Add Shortcut. If asked, choose Replace to update Open LJ.</p>

@@ -91,5 +91,36 @@ test('calendar database permissions, release gate and atomic writes', async t =>
     assert.equal(requests.length,7)
     for(const row of requests)assert.deepEqual(row.payload,{action:'refreshWidgets'})
   })
+  await db.exec(`create table lj_cal_tokens(person text, generation uuid,token text);
+    create table lj_titles(id text,kind text,title text);
+    create table lj_todos(id text,text text);`)
+  await db.exec(await readFile(new URL('../supabase/migrations/0017_personal.sql',import.meta.url),'utf8'))
+  await t.test('only new entries trigger partner alerts and only the other person can join or leave',async()=>{
+    await db.exec(`truncate widget_requests;
+    insert into lj_devices values('sample','lee','{}','{movies,shows,calendar,todo}');
+    grant insert,update,select on lj_titles,lj_todos to authenticated`)
+    await as(james);await save()
+    await db.exec("insert into lj_titles values ('1','tv','Show'),('2','movie','Film'); update lj_titles set title='Updated';insert into lj_todos values('3','Task')")
+    const attend=value=>db.query('select lj_attend($1,$2)',[id,value])
+    await assert.rejects(attend(true),/Unavailable/)
+    await as(lee);await attend(true)
+    assert.equal((await db.query('select together from lj_calendar_events')).rows[0].together,true)
+    await attend(false)
+    assert.equal((await db.query('select together from lj_calendar_events')).rows[0].together,false)
+    await db.exec('reset role')
+    const requests=(await db.query("select payload from widget_requests where payload->>'recipient'='lee'")).rows
+    assert.deepEqual(requests.map(r=>r.payload.tab),['calendar','shows','movies','todo'])
+  })
+  await t.test('Google import is isolated, idempotent, quiet and handles deletion',async()=>{
+    await db.exec(`insert into lj_cal_tokens values ('james','${id}','sample','2027-01-01',now());truncate widget_requests;`)
+    const apply=items=>db.query("select lj_import_google('james',$1,$2,'2027-01-01')",[id,JSON.stringify(items)])
+    const item={...fields,remote:'a'}
+    await apply([item]);await apply([item])
+    assert.equal((await db.query('select * from lj_google_events')).rows.length,1)
+    assert.equal((await db.query('select * from widget_requests')).rows.length,1)
+    await apply([])
+    assert.equal((await db.query('select * from lj_google_events')).rows.length,0)
+    assert.equal((await db.query('select * from lj_calendar_events')).rows.length,1)
+  })
   await db.close()
 })

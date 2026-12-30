@@ -139,7 +139,7 @@ public class Today extends AppWidgetProvider {
                     for(int j=0;j<slots[i];j++){
                         JSONObject plan=day.optJSONArray("items").optJSONObject(j);
                         RemoteViews line=new RemoteViews(c.getPackageName(),R.layout.item);
-                        int color=plan==null?0:Color.parseColor("Lee".equals(plan.optString("owner"))?"#FF974F":"#B28AFF");
+                        int color=plan==null?0:Color.parseColor("Together".equals(plan.optString("owner"))?"#D991A7":"Lee".equals(plan.optString("owner"))?"#FF974F":"#B28AFF");
                         line.setInt(R.id.stripe,"setBackgroundColor",color);
                         line.setTextViewText(R.id.title,plan==null?"—":plan.optString("title"));
                         line.setTextViewText(R.id.time,plan==null?"":plan.optString("time"));

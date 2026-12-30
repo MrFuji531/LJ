@@ -52,3 +52,9 @@ test('invalid dates, missing spring-forward hour and inverted duration rejected'
   assert.ok(validateEvent(event(),{frequency:'daily',until:null,count:1.5}))
   assert.ok(validateEvent(event(),{frequency:'daily',until:'2027-02-30',count:null}))
 })
+test('Google series start at import cutoff, exclude changed slots and carry attendance',()=>{
+ const e=event({google:true,together:true,repeat:{frequency:'none',count:null,until:null,from:'2027-01-01',rules:['RRULE:FREQ=WEEKLY;BYDAY=FR'],excluded:['2027-01-08T19:00:00']}})
+ const rows=occurrences([e],[],'2026-12-01','2027-01-16')
+ assert.deepEqual(rows.map(r=>r.start_local),['2027-01-01T19:00:00','2027-01-15T19:00:00'])
+ assert.equal(rows[0].event.together,true)
+})

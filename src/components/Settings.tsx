@@ -1,3 +1,4 @@
+import { Alerts } from './Alerts'
 import { WidgetSetup } from './WidgetSetup'
 import { useState } from 'react'
 import './Settings.css'
@@ -114,6 +115,7 @@ export function Settings({
       </div>
 
 
+      {open && calendarAvailable && <Alerts key={'alerts'+me.slug} />}
       {open && calendarAvailable && <WidgetSetup key={me.slug} />}
       {/* ---- sync ---- */}
       <div className="set-block">

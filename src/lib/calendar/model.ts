@@ -6,14 +6,14 @@ const { RRule } = rrule
 export const ZONE = 'Australia/Melbourne'
 export const FIRST_MONTH = '2026-12'
 export const RELEASE_AT = '2026-12-24T13:00:00Z'
-export const COLOURS = { james: '#B28AFF', lee: '#FF974F' }
+export const COLOURS = { together: '#D991A7', james: '#B28AFF', lee: '#FF974F' }
 export const REPEATS = { none: 'Does not repeat', daily: 'Every day', weekdays: 'Every weekday (Mon–Fri)', weekly: 'Every week', fortnightly: 'Every 2 weeks', monthly: 'Every month', yearly: 'Every year' } as const
-export type Repeat = { frequency: keyof typeof REPEATS; until: string | null; count: number | null }
+export type Repeat = { rules?:string[]; from?:string; excluded?:string[]; zone?:string; frequency: keyof typeof REPEATS; until: string | null; count: number | null }
 export type EventFields = {
   title: string; location: string; start_local: string; end_local: string; all_day: boolean
 }
 export type CalendarEvent = EventFields & {
-  id: string; created_by: 'james' | 'lee'; repeat: Repeat; version: number
+  together?: boolean; google?: boolean; id: string; created_by: 'james' | 'lee'; repeat: Repeat; version: number
 }
 export type Exception = EventFields & { event_id: string; original_start: string; cancelled: boolean }
 export type Occurrence = EventFields & { event: CalendarEvent; original_start: string }
@@ -50,7 +50,19 @@ export function occurrences(events: CalendarEvent[], exceptions: Exception[], fr
     const edits = exceptions.filter(x => x.event_id === event.id)
     const editedKeys = new Set(edits.map(x => stamp(wall(x.original_start))))
     let starts: Date[]
-    if (event.repeat.frequency === 'none') starts = [start.toJSDate()]
+    if(event.google && event.repeat.rules){
+      const r=event.repeat, tz=r.zone||ZONE
+      const floating=(d:DateTime)=>wall(stamp(d.setZone(tz)))
+      const base=event.all_day?start:floating(local(event.start_local))
+      try{
+        const lines=event.repeat.rules.map(line=>line.replace(/;TZID=[^:]+:/,':').replace(/UNTIL=(\d{8}T\d{6}Z)/,(_,iso)=>'UNTIL='+floating(local(iso)).toFormat("yyyyMMdd'T'HHmmss")))
+        if(lines.some(l=>/FREQ=(SECONDLY|MINUTELY)/.test(l)))continue
+        const rule=rrule.rrulestr(lines.join('\n'),{dtstart:base.toJSDate()})
+        starts=rule.between(low.minus({milliseconds:duration,days:2}).toJSDate(),high.plus({days:2}).toJSDate(),true)
+          .map(date=>event.all_day?date:wall(stamp(DateTime.fromISO(stamp(DateTime.fromJSDate(date,{zone:'UTC'})),{zone:tz}).setZone(ZONE))).toJSDate())
+          .filter(date=>date.toISOString().slice(0,10)>=r.from!&&!r.excluded?.includes(date.toISOString().slice(0,19)))
+      }catch{continue}
+    }else if (event.repeat.frequency === 'none') starts = [start.toJSDate()]
     else {
       const f = event.repeat.frequency
       const freq = f === 'monthly' ? RRule.MONTHLY : f === 'yearly' ? RRule.YEARLY : f === 'weekly' || f === 'fortnightly' ? RRule.WEEKLY : RRule.DAILY
@@ -78,5 +90,6 @@ export function occurrences(events: CalendarEvent[], exceptions: Exception[], fr
 }
 
 export function repeatLabel(repeat: Repeat) {
+  if(repeat.rules)return 'Repeats'
   return REPEATS[repeat.frequency] + (repeat.frequency === 'none' ? '' : repeat.count ? ` · ${repeat.count} occurrences` : repeat.until ? ` · Until ${local(repeat.until).toFormat('d MMM yyyy')}` : '')
 }

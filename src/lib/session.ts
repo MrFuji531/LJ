@@ -52,6 +52,9 @@ export type AuthState =
   | { kind: 'needs-passcode'; who: ProfileSlug }
   | { kind: 'ready'; who: ProfileSlug }
 
+async function stopPush(){
+  try{await (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription().then(s=>s?.unsubscribe())}catch{ /* device unavailable */ }
+}
 export function useSession() {
   const [state, setState] = useState<AuthState>({ kind: 'booting' })
   const [error, setError] = useState<string | null>(null)
@@ -137,7 +140,7 @@ export function useSession() {
   }, [])
 
   const signOut = useCallback(async () => {
-    await sb()?.auth.signOut()
+    await stopPush(); await sb()?.auth.signOut()
     setState({ kind: 'needs-profile' })
   }, [])
 
@@ -149,7 +152,7 @@ export function useSession() {
         setState({ kind: 'local', who })
         return
       }
-      await sb()?.auth.signOut()
+      await stopPush(); await sb()?.auth.signOut()
       setState({ kind: 'needs-passcode', who })
     },
     [],

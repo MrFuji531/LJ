@@ -23,11 +23,12 @@ export async function readCalendar() {
       if (data.length < 500) return rows
     }
   }
-  const [events, exceptions] = await Promise.all([
+  const [events, exceptions, personal] = await Promise.all([
     readAll<CalendarEvent>('lj_calendar_events', ['id']),
     readAll<Exception>('lj_calendar_exceptions', ['event_id', 'original_start']),
+    readAll<CalendarEvent>('lj_google_events',['id']),
   ])
-  return { events, exceptions }
+  return { events:events.concat(personal), exceptions }
 }
 export async function saveEvent(event: EventFields & { repeat: Repeat }, id: string, version: number | null, occurrence: string | null) {
   const { error } = await client().rpc('lj_calendar_save', { p_id: id, p_version: version, p_occurrence: occurrence, p_event: event })

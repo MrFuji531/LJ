@@ -16,8 +16,8 @@ android {
         applicationId 'app.lj.today'
         minSdk 26
         targetSdk 35
-        versionCode 4
-        versionName '2.2'
+        versionCode 5
+        versionName '2.3'
         resValue 'string','google_app_id',client.client_info.mobilesdk_app_id
         resValue 'string','google_api_key',client.api_key[0].current_key
         resValue 'string','gcm_defaultSenderId',config.project_info.project_number

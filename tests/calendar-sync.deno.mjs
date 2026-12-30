@@ -63,6 +63,7 @@ Deno.test('Google and iCloud sync independently, retry safely and respect Christ
       lj_cal_copies: copies,
       lj_cal_tokens: tokens,
     }
+    const imports=[]
     let eventReads = 0
     let failApple = true
     globalThis.fetch = async (input, opts = {}) => {
@@ -71,6 +72,10 @@ Deno.test('Google and iCloud sync independently, retry safely and respect Christ
       if (url.hostname === 'test.invalid') {
         if (url.pathname === '/auth/v1/user') {
           return Response.json({ id: 'test', email: 'lee@lj.app' })
+        }
+        if(url.pathname.endsWith('/rpc/lj_import_google')){
+          imports.push(JSON.parse(opts.body))
+          return new Response(null,{status:204})
         }
         const table = tables[url.pathname.split('/').pop()]
         const matches = table.filter((row) =>
@@ -102,10 +107,12 @@ Deno.test('Google and iCloud sync independently, retry safely and respect Christ
       }
       if (url.hostname === 'www.googleapis.com') {
         if (method === 'GET') {
+          if(url.pathname.endsWith('calendarList'))return Response.json({items:[{id:'personal',primary:true,accessRole:'owner'},{id:'work',accessRole:'owner'}]})
+          assert.match(url.pathname,/primary\/events/)
           eventReads++
           return Response.json({
             items: [{
-              iCalUID: 'party',
+              id:'party',iCalUID: 'party',
               summary: 'Party',
               start: { date: '2026-12-25' },
               end: { date: '2026-12-26' },
@@ -169,6 +176,12 @@ Deno.test('Google and iCloud sync independently, retry safely and respect Christ
     await run()
     assert.deepEqual(writes.slice(-2).sort(), ['apple DELETE', 'google DELETE'])
     assert.equal(copies.length, 0)
+    Object.assign(tokens[0],{destination:'personal',import_from:'2026-12-24',export_from:'2026-12-24'})
+    await run()
+    assert.equal(imports.length,1)
+    assert.equal(imports[0].who,'james')
+    assert.equal(imports[0].items[0].remote,'party')
+    assert.equal(copies.length,0)
   } finally {
     Deno.serve = oldServe
     globalThis.fetch = oldFetch

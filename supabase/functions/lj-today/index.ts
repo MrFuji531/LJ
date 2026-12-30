@@ -85,11 +85,12 @@ Deno.serve(async req=>{
     }
     if(action!=='today'&&action!=='week') return send({},400)
     const day=today(), start=wall(day)
-    const [events,exceptions]=await Promise.all([rows('lj_calendar_events','id'),rows('lj_calendar_exceptions','event_id')])
+    const [events,exceptions,personal]=await Promise.all([rows('lj_calendar_events','id'),rows('lj_calendar_exceptions','event_id'),rows('lj_google_events','id')])
+    events.push(...personal)
     if(action==='week') return send(weekly(events,exceptions))
     const plans=occurrences(events,exceptions,day,start.plus({days:1}).toISODate()!)
     return send({day,date:local(day).setLocale('en-AU').toFormat('ccc, d LLL'),count:plans.length,
-      items:plans.slice(0,3).map(e=>({title:e.title,owner:e.event.created_by==='lee'?'Lee':'James',
+      items:plans.slice(0,3).map(e=>({title:e.title,owner:e.event.together?'Together':e.event.created_by==='lee'?'Lee':'James',
         time:e.all_day?'All day':wall(e.start_local)<start?'Ongoing':local(e.start_local).toFormat('h:mm a').toLowerCase()}))})
   } catch {return send({},503)}
 })

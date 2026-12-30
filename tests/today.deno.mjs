@@ -20,6 +20,7 @@ Deno.test('LJ Today limits data, gates Lee and supports key replacement and remo
         if(opts.method==='DELETE') keyRow=null
         return Response.json(keyRow&&u.searchParams.get('digest')==='eq.'+keyRow.digest?[keyRow]:[])
       case 'lj_calendar_events':return Response.json([{id:'1',title:'Lunch',location:'private',created_by:'lee',start_local:today()+'T12:00:00',end_local:today()+'T13:00:00',repeat:{frequency:'weekly'}}])
+      case 'lj_google_events':return Response.json([])
       case 'lj_calendar_exceptions':return Response.json([])
       default:throw Error('Unexpected request')
     }

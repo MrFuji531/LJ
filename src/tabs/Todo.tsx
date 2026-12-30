@@ -132,7 +132,7 @@ export function TodoTab({ me }: { me: Profile }) {
           {list.map((r) => {
             const who = profileOf(r.added_by)
             return (
-              <div key={r.id} className={`todo card ${r.done ? 'is-done' : ''}`}>
+              <div key={r.id} data-entry={r.id} className={`todo card ${r.done ? 'is-done' : ''}`}>
                 <button
                   className={`todo-box ${r.done ? 'is-on' : ''}`}
                   onClick={() => toggle(r)}

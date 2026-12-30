@@ -26,3 +26,9 @@
 .cal-sync-note { color: var(--text-2); font-size: 12px; line-height: 1.6; margin: 12px 0 22px; }.cal-error { color: #FF978B; font-size: 13px; line-height: 1.5; }.cal-error button { color: inherit; background: none; text-decoration: underline; }
 .cal-detail p { margin: 0 0 18px; }.cal-detail .btn { margin-top: 10px; }
 @media(max-width:360px) { .cal-grid { gap: 1px; }.cal-day { min-height: 44px; }.cal-date-row { gap: 6px; }.cal-event-time { min-width: 52px; }.cal-month-head h1 { font-size: 29px; } }
+
+.cal-connect { display:block; background:var(--accent-dim); border-radius:14px; padding:14px; color:var(--accent-lit); width:100%; margin:22px 0 44px; font-size:14px; }
+.cal-legend {gap:12px;flex-wrap:wrap}
+.cal-legend>span{white-space:nowrap}
+.set-status{overflow-wrap:anywhere}
+.cal-join {width:100%; min-height:44px; margin-top:5px; background:var(--accent-dim); color:var(--accent-lit); border-radius:12px; font-size:14px; font-weight:600}

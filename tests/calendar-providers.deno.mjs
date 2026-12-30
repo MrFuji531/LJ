@@ -133,3 +133,13 @@ Deno.test('encrypted credentials only decrypt for their owner', async () => {
   assert.equal(await unseal(ciphertext, 'james', 'icloud'), 'example')
   await assert.rejects(unseal(ciphertext, 'lee', 'icloud'))
 })
+
+import {personal} from '../supabase/functions/calendar-google-callback/personal.mjs'
+Deno.test('primary import excludes past entries, LJ copies and cancelled occurrences',()=>{
+ const base={start:{date:'2027-01-05'},end:{date:'2027-01-06'},summary:'Trip'}
+ const rows=personal([{...base,id:'a'},{...base,id:'copy',extendedProperties:{private:{ljCalendar:'1'}}},
+ {...base,id:'past',start:{date:'2027-01-03'}},{...base,id:'b',recurrence:['RRULE:FREQ=WEEKLY']},
+ {id:'skip',recurringEventId:'b',status:'cancelled',originalStartTime:{date:'2027-01-12'}}],'2027-01-05')
+ assert.deepEqual(rows.map(r=>r.remote),['a','b'])
+ assert.deepEqual(rows[1].repeat.excluded,['2027-01-12T00:00:00'])
+})

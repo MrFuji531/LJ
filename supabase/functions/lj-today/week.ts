@@ -20,7 +20,7 @@ export function weekly(events: CalendarEvent[], edits: Exception[], now = local(
         list.sort((a,b)=>ended(a)-ended(b))
       }
       return {iso, label:day.toFormat('ccc d'), count:list.length,
-        items:list.slice(0,3).map(e=>({title:e.title,owner:e.event.created_by==='lee'?'Lee':'James',
+        items:list.slice(0,3).map(e=>({title:e.title,owner:e.event.together?'Together':e.event.created_by==='lee'?'Lee':'James',
           time:e.all_day?'All day':wall(e.start_local)<low?'Ongoing':local(e.start_local).toFormat('h:mm a').toLowerCase()}))}
     })
     return {label,days}

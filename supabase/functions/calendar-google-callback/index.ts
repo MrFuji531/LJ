@@ -1,3 +1,4 @@
+import { personal } from './personal.mjs'
 import { createClient } from 'npm:@supabase/supabase-js@2.112.2'
 import { DateTime } from 'npm:luxon@3.7.2'
 import { desired, zone } from './events.mjs'
@@ -96,6 +97,25 @@ async function connect(a: any, pending = false) {
   if (provider === 'outlook') return outlook(data.access_token)
   const bearer = data.access_token
   return {
+    async primary() {
+      const c = (await list(
+        bearer,
+        'users/me/calendarList?minAccessRole=owner&fields=nextPageToken,items(id,primary,accessRole)',
+      )).find((x) => x.primary)
+      if (!c?.primary || c.accessRole !== 'owner') throw Error('No primary')
+      return c.id
+    },
+    async upcoming(from: string) {
+      const q = new URLSearchParams({
+        timeMin: DateTime.fromISO(from, { zone }).toISO()!,
+        maxResults: '2500',
+        singleEvents: 'false',
+        timeZone: zone,
+        fields:
+          'nextPageToken,items(id,summary,location,start,end,recurrence,recurringEventId,originalStartTime,status,extendedProperties,attendees(self,responseStatus))',
+      })
+      return personal(await list(bearer, path('primary') + '?' + q), from)
+    },
     async calendars() {
       return (await list(bearer, 'users/me/calendarList?minAccessRole=writer'))
         .map((c) => ({
@@ -144,7 +164,10 @@ async function push(person: string) {
   )
   if (!row) return
   try {
-    const events = await all('lj_calendar_events', 'id')
+    const events = (await all('lj_calendar_events', 'id')).filter((e) =>
+      !row.export_from ||
+      Date.parse(e.created_at) >= Date.parse(row.export_from)
+    )
     const changes = await all('lj_calendar_exceptions', 'event_id')
     const wanted = row.provider === 'outlook'
       ? graphCopies(events, changes)
@@ -156,6 +179,20 @@ async function push(person: string) {
     const existing = new Map(entries.map((e) => [e.entry, e]))
     let adapter: any
     const writer = async () => adapter ||= await connect(row)
+    if (row.import_from && row.provider === 'google') {
+      const api = await writer()
+      if (await api.primary() !== row.destination) {
+        throw Error('Account changed')
+      }
+      await read(
+        db.rpc('lj_import_google', {
+          who: person,
+          gen: row.generation,
+          items: await api.upcoming(row.import_from),
+          first_day: row.import_from,
+        }),
+      )
+    }
     let budget = 25
     for (const item of entries) {
       if (!wanted.has(item.entry)) {
@@ -233,25 +270,17 @@ Deno.serve(async (req) => {
       await Promise.all((live ? ['james', 'lee'] : ['james']).map(push))
       return send({ ok: true })
     }
-    const { data: { user } } = await db.auth.getUser(
-      (req.headers.get('Authorization') || '').replace(/^Bearer /, ''),
-    )
-    const person = user?.email === 'james@lj.app'
-      ? 'james'
-      : live && user?.email === 'lee@lj.app'
-      ? 'lee'
-      : null
-    if (!person) return send({}, 403)
     if (action === 'finish') {
       if (!input.state || !input.code) return send({}, 400)
       const session = await read(
-        accounts().update({ state: null }).eq('person', person).eq(
+        accounts().update({ state: null }).eq(
           'state',
           input.state,
         ).gt('expires', new Date().toISOString()).select(
           'person,next_provider,generation',
         ).single(),
       )
+      const person = session.person
       const data = await token({
         grant_type: 'authorization_code',
         code: input.code,
@@ -267,6 +296,15 @@ Deno.serve(async (req) => {
       )
       return send({ ok: true })
     }
+    const { data: { user } } = await db.auth.getUser(
+      (req.headers.get('Authorization') || '').replace(/^Bearer /, ''),
+    )
+    const person = user?.email === 'james@lj.app'
+      ? 'james'
+      : live && user?.email === 'lee@lj.app'
+      ? 'lee'
+      : null
+    if (!person) return send({}, 403)
     const row = await read(
       accounts().select('*').eq('person', person).maybeSingle(),
     )
@@ -334,12 +372,71 @@ Deno.serve(async (req) => {
         url: 'https://accounts.google.com/o/oauth2/v2/auth?' + query,
       })
     }
+    if (action === 'cancel') {
+      if (row) {
+        await read(
+          accounts().update({ state: null, pending: null, next_provider: null })
+            .eq('person', person),
+        )
+      }
+      return send({ ok: true })
+    }
+    if (action === 'account' || action === 'review' || action === 'confirm') {
+      if (
+        !row?.pending || row.next_provider !== 'google' ||
+        Date.parse(row.expires) < Date.now()
+      ) return send({}, 400)
+      const adapter: any = await connect(row, true)
+      const destination = await adapter.primary()
+      if (row.token && row.destination !== destination) {
+        return send({ wrong: true })
+      }
+      if (action === 'account') return send({ destination })
+      if (input.destination !== destination) return send({}, 409)
+      const from = row.import_from ||
+        DateTime.now().setZone(zone).plus({ days: 1 }).toISODate()
+      if (action === 'review') {
+        const items = await adapter.upcoming(from)
+        const series = items.filter((e: any) => e.repeat.rules).length
+        return send({
+          destination,
+          from,
+          series,
+          events: items.length - series,
+        })
+      }
+      if (input.destination !== destination || input.from !== from) {
+        return send({}, 409)
+      }
+      await read(
+        accounts().update({
+          provider: 'google',
+          token: row.pending,
+          pending: null,
+          next_provider: null,
+          state: null,
+          destination,
+          export_from: row.export_from || new Date().toISOString(),
+          import_from: from,
+          synced: null,
+          issue: false,
+        }).eq('person', person).eq('pending', row.pending).select('person')
+          .single(),
+      )
+      await push(person)
+      return send({ ok: true })
+    }
     if (action === 'disconnect') {
       await read(
         accounts().delete().eq('person', person).or(
           'lease.is.null,lease.lt.' + new Date().toISOString(),
         ).select().single(),
       )
+      if (input.clear) {
+        await read(
+          db.from('lj_google_events').delete().eq('created_by', person),
+        )
+      }
       return send({ ok: true })
     }
     // Older clients still ask for a month. Never fetch provider events.
@@ -348,7 +445,10 @@ Deno.serve(async (req) => {
         outlook: !!(ms.client_id && ms.client_secret),
         provider: row?.pending ? row.next_provider : row?.provider,
         connected: !!row?.token,
-        pending: !!row?.pending,
+        pending: !!row?.pending && Date.parse(row.expires) > Date.now() &&
+          row.next_provider === 'google',
+        destination: row?.destination,
+        synced: row?.synced,
         issue: !!row?.issue,
         events: [],
       })
@@ -364,9 +464,11 @@ Deno.serve(async (req) => {
         destination: row.destination,
       })
     }
-    if (action === 'save') {
+    if (action === 'save' && (row.next_provider || row.provider) !== 'google') {
       const { destination } = input
-      if (!calendars.some((c) => c.write && c.id === destination)) return send({}, 400)
+      if (!calendars.some((c) => c.write && c.id === destination)) {
+        return send({}, 400)
+      }
       if (row.token && row.destination !== destination) return send({}, 409)
       await read(
         accounts().update({

@@ -832,7 +832,7 @@ function TitleCard({
   const toRate = seasons.filter((s) => s.status === 'watched' && avgOf(s) == null).length
 
   return (
-    <button className="title-card card" onClick={onOpen} data-pressable data-press-scale="subtle">
+    <button data-entry={t.id} className="title-card card" onClick={onOpen} data-pressable data-press-scale="subtle">
       <div className="poster title-poster">
         {poster ? <img src={poster} alt="" loading="lazy" /> : <span className="poster-fallback">{t.title[0]}</span>}
       </div>
@@ -925,7 +925,7 @@ function QueueCard({
   const done = seasons.filter((s) => s.status === 'watched' || s.status === 'skipped').length
 
   return (
-    <div className="queue-card card">
+    <div data-entry={t.id} className="queue-card card">
       <button className="queue-main" onClick={onOpen} data-pressable data-press-scale="subtle">
         <div className="poster title-poster">
           {poster ? <img src={poster} alt="" loading="lazy" /> : <span className="poster-fallback">{t.title[0]}</span>}

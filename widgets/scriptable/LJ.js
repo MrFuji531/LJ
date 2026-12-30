@@ -105,7 +105,7 @@ function render(data, offline) {
     for (const item of list) {
       const line = entries.addStack()
       line.centerAlignContent()
-      const color = item.owner === "Lee" ? "#FF974F" : "#B28AFF"
+      const color = item.owner === "Together" ? "#D991A7" : item.owner === "Lee" ? "#FF974F" : "#B28AFF"
       const stripe = line.addStack()
       stripe.size = new Size(3, 14)
       stripe.backgroundColor = new Color(color)

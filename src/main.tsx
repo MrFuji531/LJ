@@ -75,7 +75,20 @@ registerSW({
 })
 
 const root = createRoot(document.getElementById('root')!)
-if (import.meta.env.DEV && new URLSearchParams(location.search).has('calendar-preview')) {
+const params=new URLSearchParams(location.search)
+if(params.has('state') && (params.has('code')||params.has('error'))){
+  history.replaceState(null,'',location.pathname)
+  const done=(ok:boolean)=>{
+    root.render(<main style={{padding:'48px 24px',textAlign:'center'}}>
+      <h1 className="display">{ok?'Google connected':'Connection cancelled'}</h1>
+      <p style={{margin:'20px 0'}}>{ok?'Return to LJ to review your import.':'Return to LJ to try again.'}</p>
+      <button className="btn btn-accent" onClick={()=>location.reload()}>Continue</button>
+    </main>)
+    if(ok&&localStorage.getItem('lj.google.'+localStorage.getItem('lj.who')))location.reload()
+  }
+  if(params.has('code'))void import('./components/Personal').then(({calendarCall})=>calendarCall('finish',{code:params.get('code'),state:params.get('state')})).then(()=>done(true),()=>done(false))
+  else done(false)
+}else if (import.meta.env.DEV && new URLSearchParams(location.search).has('calendar-preview')) {
   void import('./dev/CalendarPreview').then(({ default: Preview }) => root.render(<StrictMode><Preview /></StrictMode>))
 } else {
   root.render(<StrictMode><App /></StrictMode>)
